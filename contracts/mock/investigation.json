@@ -1,0 +1,79 @@
+{
+  "id": "INV-001",
+  "created_at": "2026-12-04T02:14:00Z",
+  "status": "needs_attention",
+  "result": {
+    "key": "available_places",
+    "label": "Available places",
+    "unit": "places",
+    "original_value": 12,
+    "current_value": 12,
+    "proposed_value": 13,
+    "formula": "Capacity 25 − active reservations 13 = 12"
+  },
+  "source": {
+    "name": "reservations",
+    "records_considered": 15,
+    "records_counted": 13,
+    "rule_version": "v1"
+  },
+  "checks": [
+    {
+      "id": "CHK-REQ-REF",
+      "label": "Every reservation has a booking reference",
+      "rule_text": "field 'ref' must not be empty",
+      "status": "passed",
+      "finding_ids": []
+    },
+    {
+      "id": "CHK-UNIQUE-REF",
+      "label": "No booking reference is counted twice",
+      "rule_text": "field 'ref' must be unique among counted records",
+      "status": "flagged",
+      "finding_ids": ["F-001"]
+    },
+    {
+      "id": "CHK-CANCELLED",
+      "label": "Cancelled reservations are not counted",
+      "rule_text": "status = 'cancelled' ⇒ excluded from count",
+      "status": "passed",
+      "finding_ids": []
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-001",
+      "type": "duplicate",
+      "title": "Same reservation counted twice",
+      "explanation": "R-104 and R-109 share booking reference BK-2231 and were both counted as active.",
+      "why_it_matters": "One real place is shown as taken. A visitor could be told the event is fuller than it is.",
+      "suggested_action": "Check that BK-2231 is a single booking, then exclude the second record.",
+      "rule_id": "CHK-UNIQUE-REF",
+      "record_ids": ["R-104", "R-109"],
+      "impact_if_confirmed": 1,
+      "review": {
+        "status": "pending",
+        "reason": null,
+        "reviewer": null,
+        "reviewed_at": null
+      }
+    }
+  ],
+  "records": [
+    {
+      "id": "R-104",
+      "fields": { "ref": "BK-2231", "name": "A. Diallo", "status": "active", "created_at": "2026-12-01T10:02:11Z" },
+      "finding_ids": ["F-001"]
+    },
+    {
+      "id": "R-109",
+      "fields": { "ref": "BK-2231", "name": "A. Diallo", "status": "active", "created_at": "2026-12-01T10:02:11Z" },
+      "finding_ids": ["F-001"]
+    },
+    {
+      "id": "R-112",
+      "fields": { "ref": "BK-2240", "name": "A. Diallo", "status": "active", "created_at": "2026-12-01T15:40:00Z" },
+      "finding_ids": []
+    }
+  ]
+}

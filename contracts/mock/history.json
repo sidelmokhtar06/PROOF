@@ -1,0 +1,5 @@
+[
+  { "id": "EV-001", "at": "2026-12-04T02:14:00Z", "type": "investigation_started", "message": "Verification of 'Available places' started.", "finding_id": null },
+  { "id": "EV-002", "at": "2026-12-04T02:14:01Z", "type": "checks_completed", "message": "3 checks completed: 2 passed, 1 flagged.", "finding_id": null },
+  { "id": "EV-003", "at": "2026-12-04T02:14:01Z", "type": "finding_created", "message": "Possible duplicate: R-104 and R-109 share ref BK-2231.", "finding_id": "F-001" }
+]
