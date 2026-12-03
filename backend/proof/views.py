@@ -1,11 +1,22 @@
 """Endpoints from docs/API_CONTRACT.md. Responses must match contracts/mock/*.json in shape."""
+import hashlib
+import json
+import queue
+import re
+import threading
+
+from django.core.cache import cache
 from django.db import transaction
+from django.http import StreamingHttpResponse
 from django.utils import timezone
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, renderer_classes, throttle_classes
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
 from detective import REVIEW_STATUSES, investigate
 
+from . import vera
 from .models import Investigation, iso
 from .subject import COUNTING_RULE, RESULT_KEY, RESULTS, RULES, get_records, scenario_list
 
@@ -141,6 +152,99 @@ def sources(request, inv_id):
         "records": [{"id": r["id"], "fields": r["fields"], "counted": result.counts_record(r),
                      "finding_ids": flagged.get(r["id"], [])} for r in inv.records],
     })
+
+
+class NDJSONRenderer(JSONRenderer):
+    """Lets the page ask for the live stream (Accept: application/x-ndjson); errors still come as one JSON object."""
+    media_type = "application/x-ndjson"
+
+
+VISITOR_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
+
+
+class VisitorThrottle(ScopedRateThrottle):
+    """Per visit, not per IP: at the event everyone shares one wifi address, and behind a host's proxy every
+    visitor can look the same. The page sends a random id per visit (X-Proof-Visitor); without it, the IP.
+    The real cap on spending is the daily AI budget (vera.DAILY_CALLS)."""
+
+    def get_ident(self, request):
+        visit = request.headers.get("X-Proof-Visitor", "")
+        return "visit:" + visit if VISITOR_ID.fullmatch(visit) else super().get_ident(request)
+
+
+@api_view(["POST"])
+@renderer_classes([JSONRenderer, NDJSONRenderer])
+@throttle_classes([VisitorThrottle])
+def vera_ask(request):
+    """Ask Vera to verify something online. Optional `fiche_id` (M-07…) to check one fiche.
+    Order: answer cache → check saved ahead of time → live search. If the live search fails on a fiche
+    that has a saved check, that check is returned with `fallback: true`."""
+    question = str(request.data.get("question") or "").strip()
+    fiche_id = request.data.get("fiche_id") or None
+    if not question or len(question) > 500:
+        return error("invalid_input", "question is required (500 characters max).", 400)
+    if fiche_id and not vera.fiche_by_id(fiche_id):
+        return not_found("Fiche")
+    key = "vera:" + hashlib.sha256(f"{fiche_id}|{vera.norm(question)}".encode()).hexdigest()
+    stream = "application/x-ndjson" in request.headers.get("Accept", "")
+    known = cache.get(key) or vera.saved_answer(fiche_id, question)
+    if known:  # instant, no AI call
+        known = {**known, "cached": True}
+        return _ndjson(iter([{"type": "answer", "answer": known}])) if stream else Response(known)
+    if stream:
+        return _ndjson(_vera_events(question, fiche_id, key))
+    try:
+        body = vera.answer(question, fiche_id)
+    except vera.VeraUnavailable as e:
+        fallback = _fallback(fiche_id)
+        return Response(fallback) if fallback else error("vera_unavailable", f"Vera can't search right now: {e}", 503)
+    cache.set(key, body, VERA_CACHE_SECONDS)
+    return Response(body)
+
+
+vera_ask.cls.throttle_scope = "vera"
+VERA_CACHE_SECONDS = 6 * 3600
+
+
+def _fallback(fiche_id):
+    saved = vera.saved_answer(fiche_id)
+    return {**saved, "cached": True, "fallback": True} if saved else None
+
+
+def _ndjson(events):
+    """One JSON event per line, sent as soon as it happens (the page shows Vera's searches live)."""
+    lines = (json.dumps(e, ensure_ascii=False) + "\n" for e in events)
+    res = StreamingHttpResponse(lines, content_type="application/x-ndjson; charset=utf-8")
+    res["Cache-Control"] = "no-cache"
+    res["X-Accel-Buffering"] = "no"  # proxies (nginx, Render) must not hold the stream back
+    return res
+
+
+def _vera_events(question, fiche_id, key):
+    """start → thinking / search / step … → answer (or error). Vera runs in a thread; events come through a queue."""
+    events = queue.Queue()
+
+    def fail(message):
+        fallback = _fallback(fiche_id)
+        events.put({"type": "answer", "answer": fallback} if fallback else
+                   {"type": "error", "error": {"code": "vera_unavailable", "message": message}})
+
+    def work():
+        try:
+            body = vera.answer(question, fiche_id, on_event=events.put)
+            cache.set(key, body, VERA_CACHE_SECONDS)
+            events.put({"type": "answer", "answer": body})
+        except vera.VeraUnavailable as e:
+            fail(f"Vera can't search right now: {e}")
+        except Exception:  # never leave the page waiting
+            fail("Vera hit an unexpected error.")
+        finally:
+            events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+    yield {"type": "start"}
+    while (event := events.get()) is not None:
+        yield event
 
 
 @api_view(["GET"])

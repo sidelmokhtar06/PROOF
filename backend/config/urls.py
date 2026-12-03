@@ -10,4 +10,5 @@ urlpatterns = [
     path("api/investigations/<str:inv_id>/sources/", views.sources),
     path("api/investigations/<str:inv_id>/history/", views.history),
     path("api/findings/<str:finding_id>/review/", views.review_finding),
+    path("api/vera/ask/", views.vera_ask),
 ]

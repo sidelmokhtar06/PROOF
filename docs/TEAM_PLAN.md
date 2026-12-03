@@ -36,7 +36,7 @@ Remember: PROOF is a feature **inside the national-subject app**. You also have 
 - Owns the question **"Is the number correct?"**
 
 ### B — Frontend & UX
-- React (Vite) project, routing, deployment of the UI
+- The PROOF page (plain HTML/CSS/JS, no build step; React was planned, then dropped), deployment of the UI
 - **Main app:** the national-subject screens
 - **PROOF UI:** ResultCard + "Can I trust this result?", investigation view, evidence explorer, before/after impact, review form, audit timeline
 - `services/api.js` with a **mock switch**, so B is never blocked by A

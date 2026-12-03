@@ -26,7 +26,7 @@ What data PROOF uses, where it comes from, what is wrong with it (nothing, in th
 |---|---|---|
 | `backend/proof/data/musee_fiches.json` | 104 fiches, fields `salle, periode, titre, date, niveau, format, sources` | Real, from the PDF |
 | `backend/proof/data/salle_sante.json` | 5 scenarios on Salle 1; planted fiches M-18, M-19, M-20; patches on M-03 and M-14 | Invented (replay) |
-| `frontend/prototype/index.html` (`SALLES`, `BASE`, `OTHER`, `PLANTED`, `DEMO_PATCH`) | Page copy of all the data | Same as the backend (a test checks it) |
+| `frontend/prototype/js/data.js` (`SALLES`, `BASE`, `OTHER`, `PLANTED`, `DEMO_PATCH`) | Page copy of all the data | Same as the backend (a test checks it) |
 
 The text sections (context, ARIA, impact…) are not copied: counting doesn't need them. Field names are ours; the national app's names are still to confirm.
 

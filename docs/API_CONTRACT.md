@@ -22,10 +22,11 @@ Base URL: `VITE_API_URL` (e.g. `http://localhost:8000/api`)
 | GET | `/investigations/{id}/sources/` | — | All source records with `counted: true/false`, plus the counting rule in words (`sources.json`) |
 | POST | `/findings/{id}/review/` | `{ "decision": "confirmed" \| "rejected" \| "needs_info", "reason": "string (required)", "reviewer": "string" }` | `200 Investigation` (recalculated) |
 | GET | `/investigations/{id}/history/` | — | `Event[]` (oldest first) |
+| POST | `/vera/ask/` | `{ "question": "string (1–500 chars)", "fiche_id": "M-07" }` (`fiche_id` optional) | `200 VeraAnswer` (`vera_ask.json`). `503 vera_unavailable` when the AI or the search can't be reached: show saved results instead. Rate-limited per **visit** (header `X-Proof-Visitor: <random id>`, else per IP; `VERA_RATE`, default 30/hour, `429`), plus a daily AI budget for everyone (`VERA_DAILY_CALLS`, default 45 model calls). Checks saved ahead of time (`manage.py vera_precheck`) answer their exact question instantly; when the AI can't be reached on a fiche with a saved check, that check comes back with `fallback: true` instead of a 503. With `Accept: application/x-ndjson` the answer **streams**, one JSON event per line: `{"type":"start"}`, then `thinking` `{turn}`, `search` `{tool, input}`, `step` `{tool, input, results, ms}` as Vera works, and last `{"type":"answer","answer":VeraAnswer}` or `{"type":"error","error":{code,message}}`. The same question on the same fiche is answered from a 6-hour cache (`cached: true`) |
 
 Errors (any endpoint):
 ```json
-{ "error": { "code": "not_found | invalid_input | cannot_check", "message": "Human-readable text" } }
+{ "error": { "code": "not_found | invalid_input | cannot_check | vera_unavailable", "message": "Human-readable text" } }
 ```
 
 ---
@@ -95,7 +96,21 @@ Only Salle 1 has replays. For any other salle, `scenario` must be omitted or `pr
 
 Salle 1 keys: `propre` (the 17 real fiches, no finding) · `doublon` · `donnee_manquante` · `incoherence` · `complet` (every problem, default: a replay where the salle counts 20; the museum's seal and the truth are 17). If the backend has `PROOF_SOURCE_URL`, a `live` scenario (the national app's real data) comes first and is the default. Replays never change the number in `/results/`: that one only follows the default data.
 
+### VeraAnswer (`/vera/ask/`)
+Vera (the AI) searches by herself; the **code** decides what holds. Fields:
+- `strength` (when `corroborated`): `strong` (a reference or press source, or two independent sites, for every date) or `weak` ("source faible"). Otherwise `null`.
+- `status`: `corroborated` · `to_qualify` (one year off) · `contradicted` · `not_found` · `not_checkable` (projection/scenario, the AI isn't called) · `unsupported` (Vera said it, no quote on a page she read backs it). Computed by the code: for a fiche, the weakest of its `dates`.
+- `model_status`: what the AI proposed (`null` if not called). When it differs from `status`, the code overruled the AI: show it.
+- `answer`: Vera's text (2 sentences max, French by default).
+- `evidence[]`: `claim`, `quote` (only the words really on the page), `quote_found`, `quote_trimmed` (the AI's quote went further than the page), `on_topic` (the quote, or the page right around it, names the fiche's achievement: a true sentence about something else proves nothing), `url`, `domain`, `source_quality` (`reference` · `press` · `other`), `fiche_year`, `source_year`.
+- `dates[]` (fiche only): `{year, status, evidence (index or null), source_year, strength}` for each year in the fiche's `date`. A source year more than one year off is `contradicted` only if the AI also says so (a later event on the same topic, like a prize, is not a contradiction); otherwise `unsupported`.
+- `steps[]`: the searches, in order: `{tool, input, results, ms}`. For the "Vera cherche…" log on screen.
+- `question`, `fiche_id`, `model`, `checked_at`, `cached` (from the cache or a saved check: no AI call), `fallback` (the live check failed; this is the fiche's saved check).
+
+An AI answer never changes a count or a finding. How Vera behaves: `backend/proof/vera_instructions.md`.
+
 ## Changelog
+- **v1.3** (event night): `POST /vera/ask/` (JSON or streamed NDJSON, `cached`, `fallback`, `strength`, `on_topic`), Vera searches online (Wikipedia, web, cited pages) and the code checks her quotes and dates. Addition only.
 - **v1.2** (event night): every salle can be checked. `/results/` returns six results (Salle 1 unchanged, first); `/scenarios/` takes an optional `result_key`. Additions only.
 - **v1.1** (event night): records are now the national app's **real fiches** (Salle 1, M-01…M-17, fields `salle, periode, titre, date, niveau, format, sources[]`). `result_key` renamed `salle_sante_exposees` → `salle_sante_fiches`; rule IDs `CHK-FICHE-COMPLETE`, `CHK-FICHE-UNIQUE`, `CHK-PERIODE`, `CHK-NIVEAU-PERIODE`, `CHK-SOURCE-FAIT`. Same shapes. Findings can have `impact_if_confirmed: 0`.
 - **v1** (event night): museum subject. New: `/scenarios/`, `GET /investigations/`, `/investigations/{id}/sources/`, `source.scenario`, finding `fields`, `context_ids`, `suggested_reasons`. Additions only: nothing was removed or renamed.

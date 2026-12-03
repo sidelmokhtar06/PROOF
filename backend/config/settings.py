@@ -1,8 +1,19 @@
 """PROOF API settings. Everything deploy-specific comes from environment variables (see .env.example)."""
 import os
+import sys
 from pathlib import Path
 
+from corsheaders.defaults import default_headers
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Local secrets (git-ignored): the repo's .env, then backend/.env. Real environment variables win.
+for _env in (BASE_DIR.parent / ".env", BASE_DIR / ".env"):
+    if _env.is_file():
+        for _line in _env.read_text(encoding="utf-8").splitlines():
+            _k, _sep, _v = _line.partition("=")
+            if _sep and _k.strip() and not _k.strip().startswith("#"):
+                os.environ.setdefault(_k.strip(), _v.strip())
 
 
 def env_list(name, default=""):
@@ -39,6 +50,16 @@ DATABASES = {
 
 # The UI lives on another origin (Vite dev server / Vercel / Netlify).
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+# Locally the page may be opened from a file (origin "null") or any dev port. Production uses the list above.
+CORS_ALLOW_ALL_ORIGINS = DEBUG
+CORS_ALLOW_HEADERS = (*default_headers, "x-proof-visitor")  # the page's per-visit id (Vera's rate limit)
+
+# Vera's answers and her daily AI budget must survive a restart or a redeploy, and be shared by all
+# workers: a file cache (git-ignored). Tests get their own memory cache.
+CACHES = {"default": (
+    {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"} if "test" in sys.argv else
+    {"BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+     "LOCATION": os.environ.get("CACHE_DIR", str(BASE_DIR / ".cache")), "OPTIONS": {"MAX_ENTRIES": 5000}})}
 
 # No login in this app: no session auth means no CSRF on POST from the UI.
 REST_FRAMEWORK = {
@@ -46,6 +67,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [],
     "UNAUTHENTICATED_USER": None,
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    # Vera uses free AI and search quotas: cap questions per visit (the daily AI budget is VERA_DAILY_CALLS).
+    "DEFAULT_THROTTLE_RATES": {"vera": os.environ.get("VERA_RATE", "30/hour")},
 }
 
 LANGUAGE_CODE = "en-us"

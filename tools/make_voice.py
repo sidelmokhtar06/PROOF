@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Generate Vera's voice lines as mp3 files with ElevenLabs.
 
-Reads the VERA = { key:"text", ... } block from a PROOF page and writes
+Reads the VERA = { key:"text", ... } block from the PROOF page's js/vera.js and writes
 <out_dir>/<key>.mp3 for every line. The API key is read from .env
 (ELEVENLABS_API_KEY=sk_...) and never ends up in the page.
 
 Usage:
-    python3 tools/make_voice.py page.html voix/ [--voice VOICE_ID] [--force]
+    python3 tools/make_voice.py frontend/prototype/js/vera.js frontend/prototype/voix/ [--voice VOICE_ID] [--force]
 """
 import argparse, json, pathlib, re, sys, urllib.request, urllib.error
 

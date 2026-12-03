@@ -1,0 +1,537 @@
+"""Vera, the museum's AI archivist: she searches by herself, then the code checks what she says.
+
+The model (any OpenAI-compatible API, OpenRouter by default) chooses its own searches with three tools
+(Wikipedia, the web via Tavily, reading a page) and proposes an answer with evidence. It never has the
+last word. The code then:
+  - keeps a claim only if its quote is really on a page Vera read (otherwise: unsupported);
+  - compares each fiche date with the year the source gives (same year / one year off / more);
+  - rates each source's domain (reference / press / other);
+  - computes the overall status itself; an AI answer never changes the count.
+
+Projections and scenarios (2026–2046) are answered without calling the model: nothing online can
+confirm the future. How Vera talks lives in vera_instructions.md, which anyone can edit.
+"""
+import ipaddress
+import json
+import os
+import re
+import socket
+import threading
+import time
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from html import unescape
+from pathlib import Path
+
+from .subject import FICHES, FUTURE_LEVELS, PLANTED
+
+INSTRUCTIONS = Path(__file__).with_name("vera_instructions.md")
+LLM_URL = os.environ.get("VERA_LLM_URL", "https://openrouter.ai/api/v1/chat/completions")
+MODEL = os.environ.get("VERA_MODEL", "nvidia/nemotron-3.5-super-vl:free")
+MAX_SEARCH_ROUNDS = 3   # model turns that may search; parallel searches in one turn count once
+MAX_MODEL_CALLS = 6
+UA = "PROOF-museum-checker/0.1"
+DAILY_CALLS = int(os.environ.get("VERA_DAILY_CALLS", "45"))  # model calls per day for everyone (free tier ≈ 50)
+
+# Model statuses (French, as in the instructions) -> API statuses.
+STATUS = {"corrobore": "corroborated", "a_nuancer": "to_qualify", "contredit": "contradicted",
+          "introuvable": "not_found", "non_verifiable": "not_checkable"}
+# Worst first: the overall status of a fiche is its worst date.
+SEVERITY = ["contradicted", "unsupported", "to_qualify", "corroborated"]
+
+REFERENCE = ("wikipedia.org", "wikidata.org", "nobelprize.org", "who.int", "fda.gov", "nih.gov", "nasa.gov",
+             "esa.int", "cern.ch", "europa.eu", "un.org", "unesco.org", "ema.europa.eu", "inserm.fr", "cnrs.fr",
+             "pasteur.fr", "nature.com", "science.org", "sciencedirect.com", "thelancet.com", "nejm.org",
+             "cell.com", "pnas.org", "arxiv.org", "ieee.org", "britannica.com", "larousse.fr")
+REFERENCE_SUFFIX = (".gov", ".gouv.fr", ".edu", ".int", ".ac.uk")
+PRESS = ("lemonde.fr", "lefigaro.fr", "liberation.fr", "francetvinfo.fr", "france24.com", "rfi.fr",
+         "radiofrance.fr", "bbc.com", "bbc.co.uk", "reuters.com", "apnews.com", "afp.com", "nytimes.com",
+         "theguardian.com", "washingtonpost.com", "time.com", "cnn.com", "nationalgeographic.com",
+         "scientificamerican.com", "newscientist.com", "sciencesetavenir.fr", "futura-sciences.com")
+
+
+class VeraUnavailable(Exception):
+    """The model or the search can't be reached (no key, quota, network). The page falls back to saved results."""
+
+
+# --- helpers --------------------------------------------------------------------------------------
+
+def fiche_by_id(fid):
+    return next((f for f in FICHES if f["id"] == fid), None) or PLANTED.get(fid)
+
+
+def fiche_years(fiche):
+    """Explicit years only: '2017 · 2019 · 2023' -> [2017, 2019, 2023]. ('Années 2010' gives 2010, not a range.)"""
+    return sorted({int(y) for y in re.findall(r"(?<!\d)(\d{4})(?!\d)", fiche["fields"].get("date") or "")})
+
+
+def domain(url):
+    host = (urllib.parse.urlparse(url).hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def source_quality(url):
+    d = domain(url)
+    if any(d == s or d.endswith("." + s) for s in REFERENCE) or d.endswith(REFERENCE_SUFFIX):
+        return "reference"
+    if any(d == s or d.endswith("." + s) for s in PRESS):
+        return "press"
+    return "other"
+
+
+def norm(s):
+    s = unicodedata.normalize("NFKC", s or "").lower()
+    for a, b in (("’", "'"), ("‘", "'"), ("«", '"'), ("»", '"'), ("“", '"'), ("”", '"'), (" ", " ")):
+        s = s.replace(a, b)
+    return re.sub(r"\s+", " ", s).strip(" .")
+
+
+MIN_QUOTE = 40  # characters: shorter than this proves nothing
+
+
+def verified_quote(quote, text):
+    """The part of the quote that is really on the page, word for word (spacing and quote marks aside), or ''.
+
+    A quote cut with '…' must have every piece on the page. Otherwise we keep the longest opening that
+    is on the page: search results are often truncated, and the model sometimes finishes a sentence it
+    never saw. The visitor is only shown what the source really says.
+    """
+    page = norm(text)
+    pieces = [p.strip() for p in re.split(r"\.\.\.|…|\[\.\.\.\]", quote or "") if p.strip()]
+    if len(pieces) > 1:
+        ok = all(norm(p) in page for p in pieces) and sum(len(p) for p in pieces) >= MIN_QUOTE
+        return " … ".join(pieces) if ok else ""
+    words = (pieces[0] if pieces else "").split()
+    lo, hi = 0, len(words)  # longest prefix on the page (if n words are, fewer are too)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if norm(" ".join(words[:mid])) in page:
+            lo = mid
+        else:
+            hi = mid - 1
+    found = " ".join(words[:lo])
+    return found if len(found) >= MIN_QUOTE else ""
+
+
+def quote_on_page(quote, text):
+    return bool(verified_quote(quote, text))
+
+
+def year_of(s):
+    m = re.search(r"(?<!\d)(\d{4})(?!\d)", str(s or ""))
+    return int(m.group(1)) if m else None
+
+
+def now_iso():
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+# --- tools (what Vera can do online) --------------------------------------------------------------
+
+SEARCH_TTL = 6 * 3600   # seconds a search or page stays in memory: the same lookup twice costs nothing
+_searches = {}          # (tool, args) -> (time, result, pages)
+_searches_lock = threading.Lock()
+
+
+def _get(url, data=None, headers=None, timeout=15, limit=2_000_000):
+    req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None,
+                                 headers={"User-Agent": UA, **({"Content-Type": "application/json"} if data is not None else {}),
+                                          **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read(limit).decode("utf-8", "ignore")
+
+
+def _public_http_url(url):
+    """Only plain web pages: no localhost, private network or other schemes (the URL comes from the model)."""
+    p = urllib.parse.urlparse(url)
+    if p.scheme not in ("http", "https") or not p.hostname:
+        return False
+    try:
+        addrs = {a[4][0] for a in socket.getaddrinfo(p.hostname, None)}
+    except OSError:
+        return False
+    return all(ipaddress.ip_address(a.split("%")[0]).is_global for a in addrs)
+
+
+def _cached(key, fetch):
+    """fetch() -> (result, {url: text}). Kept for SEARCH_TTL; failures are not kept."""
+    with _searches_lock:
+        hit = _searches.get(key)
+    if hit and time.time() - hit[0] < SEARCH_TTL:
+        return hit[1], hit[2]
+    result, pages = fetch()
+    with _searches_lock:
+        _searches[key] = (time.time(), result, pages)
+    return result, pages
+
+
+def _wikipedia(requete, langue):
+    api = f"https://{langue}.wikipedia.org/w/api.php?"
+    hits = json.loads(_get(api + urllib.parse.urlencode(
+        {"action": "query", "list": "search", "srsearch": requete, "format": "json", "srlimit": 3})))["query"]["search"]
+
+    def article(title):
+        pages = json.loads(_get(api + urllib.parse.urlencode(
+            {"action": "query", "prop": "extracts", "explaintext": 1, "titles": title,
+             "format": "json", "redirects": 1})))["query"]["pages"]
+        return next(iter(pages.values())).get("extract", "")
+
+    titles = [h["title"] for h in hits]
+    with ThreadPoolExecutor(max_workers=3) as pool:  # the three articles at once
+        texts = list(pool.map(article, titles))
+    urls = [f"https://{langue}.wikipedia.org/wiki/" + urllib.parse.quote(t.replace(" ", "_")) for t in titles]
+    return ([{"url": u, "titre": t, "qualite": "reference", "extrait": x[:1500]} for u, t, x in zip(urls, titles, texts)],
+            dict(zip(urls, texts)))
+
+
+def _web(requete):
+    d = json.loads(_get("https://api.tavily.com/search", {"query": requete, "max_results": 4, "search_depth": "basic"},
+                        {"Authorization": "Bearer " + os.environ["TAVILY_API_KEY"]}))
+    results = d.get("results", [])
+    return ([{"url": r["url"], "titre": r.get("title", ""), "qualite": source_quality(r["url"]),
+              "extrait": r.get("content", "")[:800]} for r in results],
+            {r["url"]: r.get("content", "") for r in results})
+
+
+def _read(url):
+    raw = _get(url, timeout=12)
+    raw = re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", raw)
+    text = re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", raw))).strip()
+    return {"url": url, "texte": text[:6000]}, {url: text}
+
+
+class Session:
+    """One question: the pages Vera actually read, the steps shown to the visitor, and a live feed of events."""
+
+    def __init__(self, on_event=None):
+        self.pages = {}   # url -> text read
+        self.steps = []
+        self.on_event = on_event
+        self._lock = threading.Lock()
+
+    def emit(self, event):
+        if self.on_event:
+            self.on_event(event)
+
+    def keep(self, url, text):
+        with self._lock:
+            self.pages[url] = (self.pages.get(url, "") + "\n" + text).strip()
+
+    def _use(self, key, fetch):
+        result, pages = _cached(key, fetch)
+        for url, text in pages.items():
+            self.keep(url, text)
+        return result
+
+    def chercher_wikipedia(self, requete, langue="fr"):
+        langue = langue if langue in ("fr", "en") else "fr"
+        return self._use(("wiki", requete, langue), lambda: _wikipedia(requete, langue))
+
+    def chercher_web(self, requete):
+        if not os.environ.get("TAVILY_API_KEY"):
+            return {"erreur": "Recherche web indisponible. Utilise Wikipédia."}
+        return self._use(("web", requete), lambda: _web(requete))
+
+    def lire_page(self, url):
+        if not _public_http_url(url):
+            return {"erreur": "Adresse refusée."}
+        return self._use(("page", url), lambda: _read(url))
+
+
+TOOLS = [
+    {"type": "function", "function": {
+        "name": "chercher_wikipedia", "description": "Cherche dans Wikipédia. Renvoie 3 articles avec un extrait.",
+        "parameters": {"type": "object", "required": ["requete"], "properties": {
+            "requete": {"type": "string"}, "langue": {"type": "string", "enum": ["fr", "en"]}}}}},
+    {"type": "function", "function": {
+        "name": "chercher_web", "description": "Cherche sur le web entier. Renvoie 4 pages avec un extrait.",
+        "parameters": {"type": "object", "required": ["requete"], "properties": {"requete": {"type": "string"}}}}},
+    {"type": "function", "function": {
+        "name": "lire_page", "description": "Lit le texte d'une page web (une source citée ou un résultat prometteur).",
+        "parameters": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string"}}}}},
+    {"type": "function", "function": {
+        "name": "repondre", "description": "Ta réponse finale au visiteur. Une seule fois, à la fin.",
+        "parameters": {"type": "object", "required": ["statut", "reponse", "preuves"], "properties": {
+            "statut": {"type": "string", "enum": list(STATUS)},
+            "reponse": {"type": "string", "description": "Deux phrases maximum."},
+            "preuves": {"type": "array", "items": {
+                "type": "object", "required": ["affirmation", "citation", "url"], "properties": {
+                    "affirmation": {"type": "string", "description": "Ce que la source établit, en une phrase."},
+                    "citation": {"type": "string", "description": "Une phrase copiée mot pour mot de la page."},
+                    "url": {"type": "string", "description": "La page d'où vient la citation."},
+                    "date_fiche": {"type": "string", "description": "La date de la fiche que cette preuve vérifie, s'il y en a une."},
+                    "annee_source": {"type": "string", "description": "L'année donnée par la source."}}}}}}}},
+]
+SEARCH_TOOLS = {"chercher_wikipedia", "chercher_web", "lire_page"}
+
+
+def _spend_call():
+    """One more model call today, for everyone together. Past the budget Vera stops: the page uses saved checks."""
+    from django.core.cache import cache
+    key = "vera:calls:" + datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    cache.add(key, 0, 2 * 86400)
+    try:
+        n = cache.incr(key)
+    except ValueError:  # expired in between
+        cache.set(key, 1, 2 * 86400)
+        n = 1
+    if n > DAILY_CALLS:
+        raise VeraUnavailable("The AI budget for today is used up.")
+
+
+def call_llm(messages):
+    """One model turn. Returns the assistant message (OpenAI format)."""
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if not key:
+        raise VeraUnavailable("OPENROUTER_API_KEY is not set.")
+    _spend_call()
+    body = {"model": MODEL, "messages": messages, "tools": TOOLS, "tool_choice": "auto",
+            "temperature": 0.2, "reasoning": {"enabled": False}, "max_tokens": 1500}
+    try:
+        d = json.loads(_get(LLM_URL, body, {"Authorization": "Bearer " + key}, timeout=60))
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+        raise VeraUnavailable(f"Model unreachable: {e}") from e
+    if "error" in d or not d.get("choices"):
+        raise VeraUnavailable(f"Model error: {str(d.get('error', d))[:200]}")
+    return d["choices"][0]["message"]
+
+
+# --- the loop -------------------------------------------------------------------------------------
+
+def _prompt(question, fiche):
+    lines = []
+    if fiche:
+        f = fiche["fields"]
+        lines.append(f"Fiche {fiche['id']} : « {f.get('titre')} » · date : {f.get('date') or '(aucune)'} · "
+                     f"niveau : {f.get('niveau') or '(aucun)'} · salle : {f.get('salle')}")
+        lines.append("Sources citées par la fiche : " + (" | ".join(f.get("sources") or []) or "aucune"))
+        ys = fiche_years(fiche)
+        if ys:
+            lines.append("Dates à vérifier une par une (remplis date_fiche dans chaque preuve) : " + ", ".join(map(str, ys)))
+    lines.append(f"Question du visiteur : {question}")
+    return "\n".join(lines)
+
+
+def _run_tool(session, name, args, allowed):
+    """One tool call -> (result for the model, step for the visitor or None)."""
+    if not isinstance(args, dict):
+        return {"erreur": "Arguments JSON invalides."}, None
+    if name not in SEARCH_TOOLS:
+        return {"erreur": f"Outil inconnu : {name}."}, None
+    shown = str(args.get("requete") or args.get("url") or "")
+    t0 = time.monotonic()
+    if not allowed:
+        result = {"erreur": "Limite de recherches atteinte. Réponds maintenant avec l'outil repondre."}
+    else:
+        session.emit({"type": "search", "tool": name, "input": shown})
+        try:
+            result = getattr(session, name)(**args)
+        except Exception as e:  # a failed search is information for the model, not a crash
+            result = {"erreur": f"Échec : {type(e).__name__}"}
+    found = len(result) if isinstance(result, list) else int("erreur" not in result)
+    step = {"tool": name, "input": shown, "results": found, "ms": int((time.monotonic() - t0) * 1000)}
+    session.emit({"type": "step", **step})
+    return result, step
+
+
+def run_agent(question, fiche, session, llm=None):
+    """Let the model search and answer. Returns the arguments of its `repondre` call.
+    The searches the model asks for in one turn run at the same time."""
+    messages = [{"role": "system", "content": INSTRUCTIONS.read_text(encoding="utf-8")},
+                {"role": "user", "content": _prompt(question, fiche)}]
+    llm, rounds, nudged = llm or call_llm, 0, False
+    for turn in range(MAX_MODEL_CALLS):
+        session.emit({"type": "thinking", "turn": turn + 1})
+        msg = llm(messages)
+        calls = msg.get("tool_calls") or []
+        messages.append({"role": "assistant", "content": msg.get("content") or "", **({"tool_calls": calls} if calls else {})})
+        if not calls:
+            if nudged:
+                break
+            nudged = True
+            messages.append({"role": "user", "content": "Donne ta réponse finale avec l'outil repondre."})
+            continue
+        parsed = []
+        for c in calls:
+            try:
+                args = json.loads(c["function"].get("arguments") or "{}")
+            except json.JSONDecodeError:
+                args = None
+            if c["function"]["name"] == "repondre" and isinstance(args, dict):
+                return args
+            parsed.append((c, args))
+        rounds += any(c["function"]["name"] in SEARCH_TOOLS for c, _ in parsed)
+        allowed = rounds <= MAX_SEARCH_ROUNDS
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            done = list(pool.map(lambda ca: _run_tool(session, ca[0]["function"]["name"], ca[1], allowed), parsed))
+        for (c, _), (result, step) in zip(parsed, done):
+            if step:
+                session.steps.append(step)
+            messages.append({"role": "tool", "tool_call_id": c.get("id", c["function"]["name"]),
+                             "content": json.dumps(result, ensure_ascii=False)})
+        if rounds >= MAX_SEARCH_ROUNDS and not nudged:
+            nudged = True
+            messages.append({"role": "user", "content": "Tu as assez cherché. Réponds maintenant avec l'outil repondre."})
+    raise VeraUnavailable("Vera did not give an answer.")
+
+
+# --- the checks (code, not the model) -------------------------------------------------------------
+
+# Words that say nothing about which achievement a sentence is about.
+GENERIC = set("""
+janvier fevrier mars avril juin juillet aout septembre octobre novembre decembre
+january february march april june july august september october november december
+premier premiere premiers premieres first nouveau nouvelle nouveaux nouvelles annee annees years depuis
+international internationale national nationale fondation declaration declarations sommet edition
+humain humaine humains humaines monde world mondial global science sciences scientifique
+""".split())
+
+
+def _words(s):
+    s = unicodedata.normalize("NFD", (s or "").lower())
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return re.findall(r"[a-z0-9]+", s)
+
+
+def fiche_keywords(fiche):
+    """What names the achievement: long words of the title and sources (cut to 6 letters, so 'vaccins' and
+    'vaccine', 'thérapie' and 'therapy' meet), plus acronyms and short names (FDA, CRISPR, ARN)."""
+    f = fiche["fields"]
+    text = " ".join([f.get("titre") or "", *(f.get("sources") or [])])
+    keys = {w[:6] for w in _words(text) if len(w) >= 6 and not w.isdigit() and w not in GENERIC}
+    keys |= {a.lower() for a in re.findall(r"\b[A-Z][A-Z0-9]{2,}\b", text)}
+    return keys
+
+
+def on_topic(quote, page, keys):
+    """The quote, or the page right around it, names the fiche's achievement. A true sentence about
+    something else proves nothing ('The Nobel Prize 2020…' can't back any date that happens to be 2020)."""
+    if not keys:
+        return True
+    at = norm(page).find(norm(quote)[:80])
+    window = norm(page)[max(0, at - 400): at + len(quote) + 400] if at >= 0 else norm(quote)
+    return any(w in keys or (len(w) >= 6 and w[:6] in keys) for w in _words(window) if len(w) >= 3)
+
+
+def strong(evidence):
+    """A reference or press source, or two independent sites. Otherwise: 'source faible'."""
+    return (any(e["source_quality"] in ("reference", "press") for e in evidence)
+            or len({e["domain"] for e in evidence}) >= 2)
+
+
+def check_evidence(proposal, session, fiche=None):
+    keys = fiche_keywords(fiche) if fiche else set()
+    evidence = []
+    for p in proposal.get("preuves") or []:
+        if not isinstance(p, dict):
+            continue
+        url = str(p.get("url") or "")
+        text = session.pages.get(url)
+        if text is None:  # the model may cite a page it read under a slightly different URL
+            url = next((u for u, t in session.pages.items() if quote_on_page(p.get("citation"), t)), url)
+            text = session.pages.get(url, "")
+        quote = str(p.get("citation") or "")
+        kept = verified_quote(quote, text)
+        source_year = year_of(p.get("annee_source"))
+        # A date is proven only if the verified words contain it.
+        found = bool(kept) and (source_year is None or str(source_year) in kept)
+        evidence.append({
+            "claim": str(p.get("affirmation") or ""),
+            "quote": kept if found else quote,
+            "quote_trimmed": found and kept != quote.strip(),
+            "quote_found": found,
+            "on_topic": found and on_topic(kept, text, keys),
+            "url": url, "domain": domain(url), "source_quality": source_quality(url),
+            "fiche_year": year_of(p.get("date_fiche")), "source_year": source_year,
+        })
+    return evidence
+
+
+def usable(e):
+    return e["quote_found"] and e["on_topic"]
+
+
+def date_verdict(year, evidence, model_status=None):
+    """One fiche date against the verified, on-topic evidence about it. A source year more than one year
+    off is a contradiction only if Vera says so too: the Nobel 2020 for a 2012 discovery is a later event,
+    not a contradiction, and a false "contredit" hurts trust most. Otherwise the date stays unsupported."""
+    about = [e for e in evidence if usable(e) and e["source_year"]
+             and (e["fiche_year"] == year or (e["fiche_year"] is None and abs(e["source_year"] - year) <= 1))]
+    gaps = {abs(e["source_year"] - year) for e in about}
+    if 0 in gaps:
+        status = "corroborated"
+    elif 1 in gaps:
+        status = "to_qualify"
+    elif gaps and model_status == "contradicted":
+        status = "contradicted"
+    else:
+        status = "unsupported"
+    best = min(about, key=lambda e: abs(e["source_year"] - year), default=None) if status != "unsupported" else None
+    exact = [e for e in about if e["source_year"] == year]
+    return {"year": year, "status": status, "evidence": evidence.index(best) if best else None,
+            "source_year": best["source_year"] if best else None,
+            "strength": ("strong" if strong(exact) else "weak") if status == "corroborated" else None}
+
+
+def overall(model_status, evidence, dates):
+    """(status, strength). A fiche is as weak as its weakest date, when Vera was checking dates
+    (a question about the author isn't)."""
+    if dates and any(e["fiche_year"] for e in evidence):
+        status = min((d["status"] for d in dates), key=SEVERITY.index)
+        weak = any(d["strength"] == "weak" for d in dates)
+        return status, ("weak" if weak else "strong") if status == "corroborated" else None
+    if model_status in ("not_found", "not_checkable"):
+        return model_status, None
+    good = [e for e in evidence if usable(e)]
+    if not good:
+        return "unsupported", None
+    return model_status, ("strong" if strong(good) else "weak") if model_status == "corroborated" else None
+
+
+# --- saved checks (made ahead of time by `manage.py vera_precheck`) --------------------------------
+
+SAVED = Path(__file__).parent / "data" / "vera_checks.json"
+
+
+def precheck_question(fiche_id):
+    return f"La fiche {fiche_id} est-elle exacte ?"
+
+
+def saved_checks():
+    try:
+        return json.loads(SAVED.read_text(encoding="utf-8")).get("checks", {})
+    except FileNotFoundError:
+        return {}
+
+
+def saved_answer(fiche_id, question=None):
+    """The saved check of a fiche; with `question`, only if it is the same question."""
+    a = saved_checks().get(fiche_id) if fiche_id else None
+    if a and (question is None or norm(question) == norm(a["question"])):
+        return a
+    return None
+
+
+def answer(question, fiche_id=None, llm=None, session=None, on_event=None):
+    """The full answer the page shows. Raises VeraUnavailable when the AI or the search is out of reach."""
+    fiche = fiche_by_id(fiche_id) if fiche_id else None
+    base = {"question": question, "fiche_id": fiche["id"] if fiche else None, "model": MODEL,
+            "checked_at": now_iso(), "cached": False, "fallback": False, "model_status": None, "strength": None,
+            "steps": [], "evidence": [], "dates": []}
+    if fiche and fiche["fields"].get("niveau") in FUTURE_LEVELS:
+        return {**base, "model": None, "status": "not_checkable",
+                "answer": f"Non vérifiable : {fiche['id']} est une projection ({fiche['fields']['niveau']}). "
+                          "Aucune source ne peut encore confirmer l'avenir ; je peux vérifier où en est la recherche aujourd'hui."}
+    session = session or Session(on_event)
+    proposal = run_agent(question, fiche, session, llm)
+    evidence = check_evidence(proposal, session, fiche)
+    model_status = STATUS.get(proposal.get("statut"), "not_found")
+    dates = [date_verdict(y, evidence, model_status) for y in fiche_years(fiche)] if fiche else []
+    status, strength = overall(model_status, evidence, dates)
+    return {**base, "status": status, "strength": strength, "model_status": model_status,
+            "answer": str(proposal.get("reponse") or "")[:600], "evidence": evidence, "dates": dates,
+            "steps": session.steps}

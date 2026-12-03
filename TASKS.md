@@ -20,7 +20,7 @@ Put your letter on a task before starting it: `[ ] (A) ...`. Tick it when it mee
 - [ ] Deploy a hello-world API once (prove that deployment works)
 
 ### B — frontend
-- [ ] `frontend/`: Vite + React, `.env.example` with `VITE_API_URL`, `VITE_USE_MOCK`
+- [x] ~~`frontend/`: Vite + React~~ Dropped: the page is plain HTML/CSS/JS in `frontend/prototype/` (see README). The React items below are superseded.
 - [ ] `services/api.js`: mock mode reads `contracts/mock/*.json`
 - [ ] Component shells: `ResultCard`, `VerificationStatus`, `FindingCard`, `EvidenceTable`, `ImpactComparison`, `ReviewForm`, `AuditTimeline`
 - [ ] Design tokens (colours, fonts, spacing) from the blueprint §5

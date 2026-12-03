@@ -178,7 +178,7 @@ class ApiTests(TestCase):
 
 
 class PageDataTests(TestCase):
-    """The page (frontend/prototype/index.html) embeds its own copy of the data: it must match ours."""
+    """The page keeps its own copy of the data (frontend/prototype/js/data.js, config.js): it must match ours."""
 
     def page_const(self, html, name):
         import re
@@ -193,7 +193,8 @@ class PageDataTests(TestCase):
     def test_page_data_matches_backend(self):
         import re
         from proof.subject import DATA, FICHES, SALLES
-        html = (settings.BASE_DIR.parent / "frontend" / "prototype" / "index.html").read_text(encoding="utf-8")
+        js = settings.BASE_DIR.parent / "frontend" / "prototype" / "js"
+        html = "\n".join((js / f).read_text(encoding="utf-8") for f in ("config.js", "data.js"))
         row = lambda r: [r["id"], *(r["fields"][k] for k in ("titre", "date", "niveau", "periode", "sources"))]
         self.assertEqual(self.page_const(html, "SALLES"), SALLES)
         self.assertEqual(self.page_const(html, "BASE"), [row(r) for r in FICHES if r["id"].startswith("M-")])
