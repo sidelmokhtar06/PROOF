@@ -41,6 +41,7 @@ class Issue:
     exclude: list = field(default_factory=list)
     include: list = field(default_factory=list)
     context_ids: list = field(default_factory=list)  # shown as evidence, not flagged
+    fields: list = field(default_factory=list)       # the fields that break the rule
 
 
 def is_empty(value: Any) -> bool:
@@ -53,48 +54,68 @@ def _require_field(records, name):
 
 
 class Rule:
+    """Base rule. Optional wording hooks, so an adapter can speak the subject's language:
+    title: str shown as the finding title · explain: callable(record or group) -> str
+    suggested_reasons: {"confirmed": [...], "rejected": [...], "needs_info": [...]} for the review form.
+    """
     type = ""
 
-    def __init__(self, id, label, rule_text, why_it_matters, suggested_action):
+    def __init__(self, id, label, rule_text, why_it_matters, suggested_action,
+                 title=None, explain=None, suggested_reasons=None):
         self.id, self.label, self.rule_text = id, label, rule_text
         self.why_it_matters, self.suggested_action = why_it_matters, suggested_action
+        self.title, self.explain_fn = title, explain
+        self.suggested_reasons = suggested_reasons or {}
 
     def check(self, records: list, counted: list) -> list:
         raise NotImplementedError
 
 
 class RequiredField(Rule):
-    """A counted record must have a non-empty `field`. Fix: stop counting it."""
+    """A counted record must have every field in `field_names` filled. Fix: stop counting it.
+    One issue per record, listing all its missing fields."""
     type = "missing_value"
 
-    def __init__(self, field_name, **text):
+    def __init__(self, *field_names, **text):
         super().__init__(**text)
-        self.field = field_name
+        self.field_names = field_names
 
     def check(self, records, counted):
-        _require_field(records, self.field)
-        return [
-            Issue(self.type, f"Missing {self.field}",
-                  f"{r['id']} is counted but has no '{self.field}'.",
-                  record_ids=[r["id"]], exclude=[r["id"]])
-            for r in counted if is_empty(r["fields"].get(self.field))
-        ]
+        for f in self.field_names:
+            _require_field(records, f)
+        issues = []
+        for r in counted:
+            missing = [f for f in self.field_names if is_empty(r["fields"].get(f))]
+            if missing:
+                text = (self.explain_fn(r) if self.explain_fn
+                        else f"{r['id']} is counted but has no {' or '.join(repr(f) for f in missing)}.")
+                issues.append(Issue(self.type, self.title or f"Missing {', '.join(missing)}", text,
+                                    record_ids=[r["id"]], exclude=[r["id"]], fields=missing))
+        return issues
 
 
 class UniqueKey(Rule):
     """No two counted records may share the same key. Fix: keep the first, stop counting the rest.
 
+    `normalize`: {field: fn} applied before comparing (e.g. ignore accents and small words).
     `similar_on`: records sharing these fields but with a different key are attached as
     "similar but distinct" context evidence (shown, never flagged).
+    `similar_if(fields_a, fields_b) -> bool`: same idea, with a custom test.
     """
     type = "duplicate"
 
-    def __init__(self, *key_fields, similar_on=(), **text):
+    def __init__(self, *key_fields, similar_on=(), normalize=None, similar_if=None, **text):
         super().__init__(**text)
         self.fields, self.similar_on = key_fields, similar_on
+        self.normalize, self.similar_if = normalize or {}, similar_if
 
     def _key(self, r):
-        return tuple(r["fields"].get(f) for f in self.fields)
+        return tuple(self.normalize.get(f, lambda v: v)(r["fields"].get(f)) for f in self.fields)
+
+    def _similar(self, a, b):
+        if self.similar_if:
+            return self.similar_if(a["fields"], b["fields"])
+        return bool(self.similar_on) and all(a["fields"].get(f) == b["fields"].get(f) for f in self.similar_on)
 
     def check(self, records, counted):
         for f in self.fields:
@@ -110,15 +131,12 @@ class UniqueKey(Rule):
                 continue
             ids = [r["id"] for r in group]
             shared = ", ".join(f"{f} {v}" for f, v in zip(self.fields, key))
-            similar = [
-                r["id"] for r in counted
-                if r["id"] not in ids and self.similar_on
-                and all(r["fields"].get(f) == group[0]["fields"].get(f) for f in self.similar_on)
-            ]
+            similar = [r["id"] for r in counted if r["id"] not in ids and self._similar(r, group[0])]
+            text = (self.explain_fn(group) if self.explain_fn
+                    else f"{_join(ids)} share {shared} and were {'both' if len(ids) == 2 else 'all'} counted.")
             issues.append(Issue(
-                self.type, "Same record counted more than once",
-                f"{_join(ids)} share {shared} and were {'both' if len(ids) == 2 else 'all'} counted.",
-                record_ids=ids, exclude=ids[1:], context_ids=similar))
+                self.type, self.title or "Same record counted more than once", text,
+                record_ids=ids, exclude=ids[1:], context_ids=similar, fields=list(self.fields)))
         return issues
 
 
@@ -130,10 +148,10 @@ class Consistency(Rule):
     """
     type = "inconsistent"
 
-    def __init__(self, predicate, scope="counted", needs=(), explain=None, **text):
+    def __init__(self, predicate, scope="counted", needs=(), **text):
         super().__init__(**text)
         self.predicate, self.scope, self.needs = predicate, scope, needs
-        self.explain = explain or (lambda r: f"{r['id']} breaks the rule: {self.rule_text}.")
+        self.explain = self.explain_fn or (lambda r: f"{r['id']} breaks the rule: {self.rule_text}.")
 
     def check(self, records, counted):
         for f in self.needs:
@@ -142,7 +160,8 @@ class Consistency(Rule):
         in_scope = counted if self.scope == "counted" else [r for r in records if r["id"] not in counted_ids]
         fix = "exclude" if self.scope == "counted" else "include"
         return [
-            Issue(self.type, self.label, self.explain(r), record_ids=[r["id"]], **{fix: [r["id"]]})
+            Issue(self.type, self.title or self.label, self.explain(r), record_ids=[r["id"]],
+                  fields=list(self.needs), **{fix: [r["id"]]})
             for r in in_scope if not self.predicate(r["fields"])
         ]
 
@@ -193,6 +212,9 @@ def investigate(records, result: ResultDef, rules, reviews=None, finding_prefix=
                 "suggested_action": rule.suggested_action,
                 "rule_id": rule.id,
                 "record_ids": issue.record_ids,
+                "fields": issue.fields,
+                "context_ids": issue.context_ids,
+                "suggested_reasons": rule.suggested_reasons,
                 "impact_if_confirmed": value_with([issue]) - original_value,
                 "review": {**PENDING_REVIEW, **reviews.get(fid, {})},
             })

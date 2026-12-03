@@ -12,6 +12,7 @@ def iso(dt):
 class Investigation(models.Model):
     id = models.CharField(primary_key=True, max_length=20)
     result_key = models.CharField(max_length=100)
+    scenario = models.CharField(max_length=40, default="")  # which data case was replayed
     created_at = models.DateTimeField(auto_now_add=True)
     # Snapshot of the input records at investigation time. Never modified, so re-running
     # the engine always gives the same findings and IDs; only the reviews change.
@@ -26,6 +27,7 @@ class Investigation(models.Model):
         """The full Investigation JSON from the contract, recomputed from the snapshot + reviews."""
         body = investigate(self.records, RESULTS[self.result_key], RULES[self.result_key],
                            self.reviews, finding_prefix=f"{self.id}-F-")
+        body["source"]["scenario"] = self.scenario
         return {"id": self.id, "created_at": iso(self.created_at), **body}
 
     def log(self, type, message, finding_id=None):

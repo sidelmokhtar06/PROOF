@@ -1,5 +1,58 @@
 [
-  { "id": "EV-001", "at": "2026-12-04T02:14:00Z", "type": "investigation_started", "message": "Verification of 'Available places' started.", "finding_id": null },
-  { "id": "EV-002", "at": "2026-12-04T02:14:01Z", "type": "checks_completed", "message": "3 checks completed: 2 passed, 1 flagged.", "finding_id": null },
-  { "id": "EV-003", "at": "2026-12-04T02:14:01Z", "type": "finding_created", "message": "Possible duplicate: R-104 and R-109 share ref BK-2231.", "finding_id": "F-001" }
+  {
+    "id": "EV-001",
+    "at": "2026-12-03T16:01:02Z",
+    "type": "investigation_started",
+    "message": "Verification of 'Réussites exposées · Salle Santé' started (data: complet).",
+    "finding_id": null
+  },
+  {
+    "id": "EV-002",
+    "at": "2026-12-03T16:01:02Z",
+    "type": "checks_completed",
+    "message": "4 checks completed: 4 flagged.",
+    "finding_id": null
+  },
+  {
+    "id": "EV-003",
+    "at": "2026-12-03T16:01:02Z",
+    "type": "finding_created",
+    "message": "Une réussite sans date ni source: MR-060 « Implant cochléaire régénératif » n'a ni année ni source. Elle occupe pourtant la vitrine S-16.",
+    "finding_id": "INV-001-F-001"
+  },
+  {
+    "id": "EV-004",
+    "at": "2026-12-03T16:01:02Z",
+    "type": "finding_created",
+    "message": "La même réussite, inventoriée deux fois: MR-031 « Vaccin à ARN messager » et MR-047 « Vaccin ARN messager » ont le même titre à un mot près, la même année (2020) et la même source.",
+    "finding_id": "INV-001-F-002"
+  },
+  {
+    "id": "EV-005",
+    "at": "2026-12-03T16:01:02Z",
+    "type": "finding_created",
+    "message": "Une date venue d'après le musée: MR-049 « Greffe de cornée imprimée en 3D » est datée de 2051. Le musée s'arrête en 2046.",
+    "finding_id": "INV-001-F-003"
+  },
+  {
+    "id": "EV-006",
+    "at": "2026-12-03T16:01:02Z",
+    "type": "finding_created",
+    "message": "En réserve, mais dans une vitrine: MR-057 « Cœur artificiel autonome » a le statut « en réserve », mais elle occupe la vitrine S-18 depuis le 12/11/2046.",
+    "finding_id": "INV-001-F-004"
+  },
+  {
+    "id": "EV-007",
+    "at": "2026-12-03T16:01:02Z",
+    "type": "finding_reviewed",
+    "message": "INV-001-F-002 confirmed by Régisseuse des collections: Même réussite, même année, même source : une seule fiche saisie deux fois.",
+    "finding_id": "INV-001-F-002"
+  },
+  {
+    "id": "EV-008",
+    "at": "2026-12-03T16:01:02Z",
+    "type": "result_recalculated",
+    "message": "Réussites exposées · Salle Santé: 18 → 17 réussites. 17 fiches comptées (statut « exposée », corrections confirmées appliquées)",
+    "finding_id": "INV-001-F-002"
+  }
 ]

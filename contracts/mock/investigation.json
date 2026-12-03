@@ -1,55 +1,197 @@
 {
   "id": "INV-001",
-  "created_at": "2026-12-04T02:14:00Z",
+  "created_at": "2026-12-03T16:01:02Z",
   "status": "needs_attention",
   "result": {
-    "key": "available_places",
-    "label": "Available places",
-    "unit": "places",
-    "original_value": 12,
-    "current_value": 12,
-    "proposed_value": 13,
-    "formula": "Capacity 25 − active reservations 13 = 12"
+    "key": "salle_sante_exposees",
+    "label": "Réussites exposées · Salle Santé",
+    "unit": "réussites",
+    "original_value": 18,
+    "current_value": 18,
+    "proposed_value": 16,
+    "formula": "18 fiches comptées (statut « exposée », corrections confirmées appliquées)"
   },
   "source": {
-    "name": "reservations",
-    "records_considered": 15,
-    "records_counted": 13,
-    "rule_version": "v1"
+    "name": "inventaire de la Salle Santé",
+    "records_considered": 21,
+    "records_counted": 18,
+    "rule_version": "v1",
+    "scenario": "complet"
   },
   "checks": [
     {
-      "id": "CHK-REQ-REF",
-      "label": "Every reservation has a booking reference",
-      "rule_text": "field 'ref' must not be empty",
-      "status": "passed",
-      "finding_ids": []
-    },
-    {
-      "id": "CHK-UNIQUE-REF",
-      "label": "No booking reference is counted twice",
-      "rule_text": "field 'ref' must be unique among counted records",
+      "id": "CHK-FICHE-COMPLETE",
+      "label": "Chaque réussite exposée a une année et une source",
+      "rule_text": "statut « exposée » ⇒ annee et source renseignées",
       "status": "flagged",
-      "finding_ids": ["F-001"]
+      "finding_ids": [
+        "INV-001-F-001"
+      ]
     },
     {
-      "id": "CHK-CANCELLED",
-      "label": "Cancelled reservations are not counted",
-      "rule_text": "status = 'cancelled' ⇒ excluded from count",
-      "status": "passed",
-      "finding_ids": []
+      "id": "CHK-REUSSITE-UNIQUE",
+      "label": "Chaque réussite n'est comptée qu'une fois",
+      "rule_text": "titre (sans accents ni petits mots) + annee uniques parmi les fiches exposées",
+      "status": "flagged",
+      "finding_ids": [
+        "INV-001-F-002"
+      ]
+    },
+    {
+      "id": "CHK-PERIODE",
+      "label": "L'année est dans la période du musée (2006–2046)",
+      "rule_text": "statut « exposée » ⇒ 2006 ≤ annee ≤ 2046",
+      "status": "flagged",
+      "finding_ids": [
+        "INV-001-F-003"
+      ]
+    },
+    {
+      "id": "CHK-RESERVE-VITRINE",
+      "label": "Une fiche « en réserve » n'occupe pas de vitrine",
+      "rule_text": "statut « en réserve » ⇒ vitrine vide",
+      "status": "flagged",
+      "finding_ids": [
+        "INV-001-F-004"
+      ]
     }
   ],
   "findings": [
     {
-      "id": "F-001",
+      "id": "INV-001-F-001",
+      "type": "missing_value",
+      "title": "Une réussite sans date ni source",
+      "explanation": "MR-060 « Implant cochléaire régénératif » n'a ni année ni source. Elle occupe pourtant la vitrine S-16.",
+      "why_it_matters": "Sans source, impossible de prouver que cette réussite a eu lieu. Souvenir effacé, ou erreur de saisie ?",
+      "suggested_action": "Demander l'année et la source au conservateur, ou retirer la fiche.",
+      "rule_id": "CHK-FICHE-COMPLETE",
+      "record_ids": [
+        "MR-060"
+      ],
+      "fields": [
+        "annee",
+        "source"
+      ],
+      "context_ids": [],
+      "suggested_reasons": {
+        "confirmed": [
+          "Aucune trace de cette réussite : fiche retirée."
+        ],
+        "rejected": [
+          "Réussite bien exposée, fiche incomplète : l'année et la source seront ajoutées."
+        ],
+        "needs_info": [
+          "Demander la source au conservateur."
+        ]
+      },
+      "impact_if_confirmed": -1,
+      "review": {
+        "status": "pending",
+        "reason": null,
+        "reviewer": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "INV-001-F-002",
       "type": "duplicate",
-      "title": "Same reservation counted twice",
-      "explanation": "R-104 and R-109 share booking reference BK-2231 and were both counted as active.",
-      "why_it_matters": "One real place is shown as taken. A visitor could be told the event is fuller than it is.",
-      "suggested_action": "Check that BK-2231 is a single booking, then exclude the second record.",
-      "rule_id": "CHK-UNIQUE-REF",
-      "record_ids": ["R-104", "R-109"],
+      "title": "La même réussite, inventoriée deux fois",
+      "explanation": "MR-031 « Vaccin à ARN messager » et MR-047 « Vaccin ARN messager » ont le même titre à un mot près, la même année (2020) et la même source.",
+      "why_it_matters": "La salle annonce une réussite de plus qu'elle n'en expose. Un visiteur cherchera une vitrine qui n'existe pas.",
+      "suggested_action": "Vérifier les deux vitrines, puis ne garder qu'une fiche.",
+      "rule_id": "CHK-REUSSITE-UNIQUE",
+      "record_ids": [
+        "MR-031",
+        "MR-047"
+      ],
+      "fields": [
+        "titre",
+        "annee"
+      ],
+      "context_ids": [
+        "MR-044",
+        "MR-068"
+      ],
+      "suggested_reasons": {
+        "confirmed": [
+          "Même réussite, même année, même source : une seule fiche saisie deux fois."
+        ],
+        "rejected": [
+          "Deux vitrines distinctes : la découverte et sa première campagne."
+        ],
+        "needs_info": [
+          "Passer voir les deux vitrines."
+        ]
+      },
+      "impact_if_confirmed": -1,
+      "review": {
+        "status": "pending",
+        "reason": null,
+        "reviewer": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "INV-001-F-003",
+      "type": "inconsistent",
+      "title": "Une date venue d'après le musée",
+      "explanation": "MR-049 « Greffe de cornée imprimée en 3D » est datée de 2051. Le musée s'arrête en 2046.",
+      "why_it_matters": "Soit l'année est fausse, soit la réussite n'a pas sa place ici. Dans les deux cas, le chiffre affiché n'est pas fiable.",
+      "suggested_action": "Demander l'année exacte au conservateur.",
+      "rule_id": "CHK-PERIODE",
+      "record_ids": [
+        "MR-049"
+      ],
+      "fields": [
+        "annee"
+      ],
+      "context_ids": [],
+      "suggested_reasons": {
+        "confirmed": [
+          "Date impossible et aucune source sérieuse : fiche retirée du parcours."
+        ],
+        "rejected": [
+          "Faute de frappe sur l'année : la fiche sera corrigée."
+        ],
+        "needs_info": [
+          "Demander l'année exacte au conservateur."
+        ]
+      },
+      "impact_if_confirmed": -1,
+      "review": {
+        "status": "pending",
+        "reason": null,
+        "reviewer": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "INV-001-F-004",
+      "type": "inconsistent",
+      "title": "En réserve, mais dans une vitrine",
+      "explanation": "MR-057 « Cœur artificiel autonome » a le statut « en réserve », mais elle occupe la vitrine S-18 depuis le 12/11/2046.",
+      "why_it_matters": "Si elle est bien en salle, l'application cache aux visiteurs une réussite qu'ils peuvent voir.",
+      "suggested_action": "Passer voir la vitrine : si la réussite y est, corriger le statut en « exposée ».",
+      "rule_id": "CHK-RESERVE-VITRINE",
+      "record_ids": [
+        "MR-057"
+      ],
+      "fields": [
+        "statut",
+        "vitrine"
+      ],
+      "context_ids": [],
+      "suggested_reasons": {
+        "confirmed": [
+          "Vitrine occupée, cartel en place : la réussite est exposée."
+        ],
+        "rejected": [
+          "Vitrine préparée mais vide : l'installation est prévue plus tard."
+        ],
+        "needs_info": [
+          "Passer voir la vitrine."
+        ]
+      },
       "impact_if_confirmed": 1,
       "review": {
         "status": "pending",
@@ -61,18 +203,97 @@
   ],
   "records": [
     {
-      "id": "R-104",
-      "fields": { "ref": "BK-2231", "name": "A. Diallo", "status": "active", "created_at": "2026-12-01T10:02:11Z" },
-      "finding_ids": ["F-001"]
+      "id": "MR-031",
+      "fields": {
+        "titre": "Vaccin à ARN messager",
+        "annee": "2020",
+        "source": "NEJM, 2020",
+        "statut": "exposée",
+        "vitrine": "S-06",
+        "depuis": "2046-03-02"
+      },
+      "finding_ids": [
+        "INV-001-F-002"
+      ]
     },
     {
-      "id": "R-109",
-      "fields": { "ref": "BK-2231", "name": "A. Diallo", "status": "active", "created_at": "2026-12-01T10:02:11Z" },
-      "finding_ids": ["F-001"]
+      "id": "MR-044",
+      "fields": {
+        "titre": "Vaccin antipaludique R21",
+        "annee": "2023",
+        "source": "OMS, 2023",
+        "statut": "exposée",
+        "vitrine": "S-10",
+        "depuis": "2046-03-02"
+      },
+      "finding_ids": []
     },
     {
-      "id": "R-112",
-      "fields": { "ref": "BK-2240", "name": "A. Diallo", "status": "active", "created_at": "2026-12-01T15:40:00Z" },
+      "id": "MR-047",
+      "fields": {
+        "titre": "Vaccin ARN messager",
+        "annee": "2020",
+        "source": "NEJM, 2020",
+        "statut": "exposée",
+        "vitrine": "S-13",
+        "depuis": "2046-09-20"
+      },
+      "finding_ids": [
+        "INV-001-F-002"
+      ]
+    },
+    {
+      "id": "MR-049",
+      "fields": {
+        "titre": "Greffe de cornée imprimée en 3D",
+        "annee": "2051",
+        "source": "Archives du musée",
+        "statut": "exposée",
+        "vitrine": "S-14",
+        "depuis": "2046-09-20"
+      },
+      "finding_ids": [
+        "INV-001-F-003"
+      ]
+    },
+    {
+      "id": "MR-057",
+      "fields": {
+        "titre": "Cœur artificiel autonome",
+        "annee": "2041",
+        "source": "Lancet, 2041",
+        "statut": "en réserve",
+        "vitrine": "S-18",
+        "depuis": "2046-11-12"
+      },
+      "finding_ids": [
+        "INV-001-F-004"
+      ]
+    },
+    {
+      "id": "MR-060",
+      "fields": {
+        "titre": "Implant cochléaire régénératif",
+        "annee": "",
+        "source": "",
+        "statut": "exposée",
+        "vitrine": "S-16",
+        "depuis": "2046-10-01"
+      },
+      "finding_ids": [
+        "INV-001-F-001"
+      ]
+    },
+    {
+      "id": "MR-068",
+      "fields": {
+        "titre": "Vaccin universel contre la grippe",
+        "annee": "2039",
+        "source": "OMS, 2039",
+        "statut": "exposée",
+        "vitrine": "S-19",
+        "depuis": "2046-09-20"
+      },
       "finding_ids": []
     }
   ]

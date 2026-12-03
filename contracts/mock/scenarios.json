@@ -1,0 +1,32 @@
+[
+  {
+    "key": "propre",
+    "label": "Inventaire propre",
+    "description": "Aucune anomalie : PROOF ne doit rien signaler.",
+    "default": false
+  },
+  {
+    "key": "doublon",
+    "label": "Doublon",
+    "description": "MR-047 est saisie une seconde fois pour la même réussite que MR-031.",
+    "default": false
+  },
+  {
+    "key": "donnee_manquante",
+    "label": "Donnée manquante",
+    "description": "MR-060 a perdu son année et sa source.",
+    "default": false
+  },
+  {
+    "key": "incoherence",
+    "label": "Incohérences",
+    "description": "MR-049 est datée de 2051 ; MR-057 est « en réserve » mais occupe une vitrine.",
+    "default": false
+  },
+  {
+    "key": "complet",
+    "label": "Les quatre anomalies",
+    "description": "Le cas de démonstration : doublon, donnée manquante et deux incohérences.",
+    "default": true
+  }
+]

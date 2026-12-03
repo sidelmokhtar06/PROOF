@@ -1,0 +1,13 @@
+[
+  {
+    "key": "salle_sante_exposees",
+    "label": "Réussites exposées · Salle Santé",
+    "value": 17,
+    "unit": "réussites",
+    "verification": {
+      "status": "needs_attention",
+      "investigation_id": "INV-001",
+      "checked_at": "2026-12-03T16:01:02Z"
+    }
+  }
+]

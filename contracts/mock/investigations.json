@@ -1,0 +1,19 @@
+[
+  {
+    "id": "INV-001",
+    "created_at": "2026-12-03T16:01:02Z",
+    "status": "needs_attention",
+    "scenario": "complet",
+    "result": {
+      "key": "salle_sante_exposees",
+      "label": "Réussites exposées · Salle Santé",
+      "unit": "réussites",
+      "original_value": 18,
+      "current_value": 17,
+      "proposed_value": 16,
+      "formula": "17 fiches comptées (statut « exposée », corrections confirmées appliquées)"
+    },
+    "reviewed": 1,
+    "findings": 4
+  }
+]

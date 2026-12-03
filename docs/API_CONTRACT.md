@@ -1,6 +1,6 @@
 # PROOF — API Contract
 
-**Version: v0 (prep, illustrative domain)** · Re-freeze as **v1** on event night with real field names.
+**Version: v1 (museum, Salle Santé)**. Every example below is a real response, saved in `contracts/mock/`.
 
 Rules: snake_case fields · ISO-8601 timestamps · IDs are strings · both people agree before any change · update `contracts/mock/` in the same commit.
 
@@ -14,9 +14,12 @@ Base URL: `VITE_API_URL` (e.g. `http://localhost:8000/api`)
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/results/` | — | `Result[]`, the results displayed in the main app |
-| POST | `/investigations/` | `{ "result_key": "available_places" }` | `201 Investigation` |
+| GET | `/results/` | — | `Result[]`, the results displayed in the main app (`results.json`) |
+| GET | `/scenarios/` | — | `Scenario[]`, the data cases that can be replayed (`scenarios.json`) |
+| GET | `/investigations/` | — | Every investigation, newest first, with status, result and number reviewed (`investigations.json`) |
+| POST | `/investigations/` | `{ "result_key": "salle_sante_exposees", "scenario": "doublon" }` (`scenario` optional) | `201 Investigation` (`investigation.json`) |
 | GET | `/investigations/{id}/` | — | `Investigation` |
+| GET | `/investigations/{id}/sources/` | — | All source records with `counted: true/false`, plus the counting rule in words (`sources.json`) |
 | POST | `/findings/{id}/review/` | `{ "decision": "confirmed" \| "rejected" \| "needs_info", "reason": "string (required)", "reviewer": "string" }` | `200 Investigation` (recalculated) |
 | GET | `/investigations/{id}/history/` | — | `Event[]` (oldest first) |
 
@@ -31,7 +34,7 @@ Errors (any endpoint):
 
 ### Result
 ```json
-{ "key": "available_places", "label": "Available places", "value": 12, "unit": "places",
+{ "key": "salle_sante_exposees", "label": "Réussites exposées · Salle Santé", "value": 18, "unit": "réussites",
   "verification": { "status": "needs_attention", "investigation_id": "INV-001", "checked_at": "..." } }
 ```
 `verification` is `null` if the result was never checked.
@@ -48,7 +51,7 @@ See the full example in [`contracts/mock/investigation.json`](../contracts/mock/
 | `result.proposed_value` | number | Value if **all pending + confirmed** findings were corrected. Computed by the backend, never hardcoded. |
 | `result.current_value` | number | Value after **confirmed** findings only. |
 | `result.formula` | string | Plain-language formula with the real numbers |
-| `source` | object | `name, records_considered, records_counted, rule_version` |
+| `source` | object | `name, records_considered, records_counted, rule_version, scenario` |
 | `checks[]` | array | `id, label, rule_text, status (passed\|flagged\|not_applicable), finding_ids[]` |
 | `findings[]` | array | see below |
 | `records[]` | array | Evidence records: `id, fields{}, finding_ids[]` |
@@ -65,6 +68,9 @@ See the full example in [`contracts/mock/investigation.json`](../contracts/mock/
 | `rule_id` | string | Matches a `checks[].id` |
 | `record_ids` | string[] | Never empty. **No finding without evidence.** |
 | `impact_if_confirmed` | number | Signed delta on the result (e.g. `+1`) |
+| `fields` | string[] | The fields that break the rule (highlight them in the evidence) |
+| `context_ids` | string[] | "Similar but distinct" records: shown as cleared, never flagged |
+| `suggested_reasons` | object | `{confirmed: [...], rejected: [...], needs_info: [...]}` ready-made reasons for the review form |
 | `review` | object | `status (pending\|confirmed\|rejected\|needs_info), reason, reviewer, reviewed_at` |
 
 ### Event (history)
@@ -79,6 +85,13 @@ The history is **append-only**. The original data is never overwritten.
 
 ---
 
+### Scenario
+```json
+{ "key": "doublon", "label": "Doublon", "description": "MR-047 est saisie une seconde fois…", "default": false }
+```
+Keys: `propre` (clean, no finding) · `doublon` · `donnee_manquante` · `incoherence` · `complet` (the 4 problems, default). If the backend has `PROOF_SOURCE_URL`, a `live` scenario (the national app's real data) comes first and is the default. Replays never change the number in `/results/`: that one only follows the default data.
+
 ## Changelog
+- **v1** (event night): museum subject. New: `/scenarios/`, `GET /investigations/`, `/investigations/{id}/sources/`, `source.scenario`, finding `fields`, `context_ids`, `suggested_reasons`. Additions only: nothing was removed or renamed.
 - v0: prep version, reservations example domain.
 - v0.1 (**proposed by A, B to confirm**): finding IDs are globally unique (`INV-001-F-001`), because `F-001` exists in every investigation. Same shape, so the mocks still work. `current_value` / `proposed_value` are recomputed from the records, never by summing `impact_if_confirmed`. `cannot_check` errors return HTTP 422.

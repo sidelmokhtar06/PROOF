@@ -1,0 +1,300 @@
+{
+ "_about": "Salle Santé inventory used by PROOF. 'records' is the clean inventory; each scenario patches some fields to replay one kind of data problem. Same data as frontend/prototype/index.html (BASE / CLEAN_FIX).",
+ "records": [
+  {
+   "id": "MR-011",
+   "fields": {
+    "titre": "Pancréas artificiel",
+    "annee": "2016",
+    "source": "FDA, 2016",
+    "statut": "exposée",
+    "vitrine": "S-01",
+    "depuis": "2046-03-02"
+   }
+  },
+  {
+   "id": "MR-014",
+   "fields": {
+    "titre": "IRM à 7 teslas",
+    "annee": "2017",
+    "source": "FDA, 2017",
+    "statut": "exposée",
+    "vitrine": "S-02",
+    "depuis": "2046-03-02"
+   }
+  },
+  {
+   "id": "MR-019",
+   "fields": {
+    "titre": "Édition génomique CRISPR-Cas9",
+    "annee": "2012",
+    "source": "Science, 2012",
+    "statut": "exposée",
+    "vitrine": "S-03",
+    "depuis": "2046-03-02"
+   }
+  },
+  {
+   "id": "MR-022",
+   "fields": {
+    "titre": "Organoïdes cérébraux",
+    "annee": "2013",
+    "source": "Nature, 2013",
+    "statut": "exposée",
+    "vitrine": "S-04",
+    "depuis": "2046-03-02"
+   }
+  },
+  {
+   "id": "MR-027",
+   "fields": {
+    "titre": "Rein bio-imprimé",
+    "annee": "2034",
+    "source": "Lancet, 2034",
+    "statut": "exposée",
+    "vitrine": "S-05",
+    "depuis": "2046-04-15"
+   }
+  },
+  {
+   "id": "MR-031",
+   "fields": {
+    "titre": "Vaccin à ARN messager",
+    "annee": "2020",
+    "source": "NEJM, 2020",
+    "statut": "exposée",
+    "vitrine": "S-06",
+    "depuis": "2046-03-02"
+   }
+  },
+  {
+   "id": "MR-036",
+   "fields": {
+    "titre": "Exosquelette de marche",
+    "annee": "2026",
+    "source": "Archives du musée",
+    "statut": "exposée",
+    "vitrine": "S-07",
+    "depuis": "2046-04-15"
+   }
+  },
+  {
+   "id": "MR-038",
+   "fields": {
+    "titre": "Main prothétique sensible",
+    "annee": "2024",
+    "source": "Science Robotics, 2024",
+    "statut": "en réserve",
+    "vitrine": "",
+    "depuis": ""
+   }
+  },
+  {
+   "id": "MR-040",
+   "fields": {
+    "titre": "Halicine, antibiotique trouvé par IA",
+    "annee": "2020",
+    "source": "Cell, 2020",
+    "statut": "exposée",
+    "vitrine": "S-08",
+    "depuis": "2046-03-02"
+   }
+  },
+  {
+   "id": "MR-042",
+   "fields": {
+    "titre": "Pancréas bioartificiel",
+    "annee": "2031",
+    "source": "NEJM, 2031",
+    "statut": "exposée",
+    "vitrine": "S-09",
+    "depuis": "2046-04-15"
+   }
+  },
+  {
+   "id": "MR-044",
+   "fields": {
+    "titre": "Vaccin antipaludique R21",
+    "annee": "2023",
+    "source": "OMS, 2023",
+    "statut": "exposée",
+    "vitrine": "S-10",
+    "depuis": "2046-03-02"
+   }
+  },
+  {
+   "id": "MR-047",
+   "fields": {
+    "titre": "Vaccin ARN contre le mélanome",
+    "annee": "2028",
+    "source": "Nature, 2028",
+    "statut": "exposée",
+    "vitrine": "S-13",
+    "depuis": "2046-09-20"
+   }
+  },
+  {
+   "id": "MR-049",
+   "fields": {
+    "titre": "Greffe de cornée imprimée en 3D",
+    "annee": "2031",
+    "source": "Archives du musée",
+    "statut": "exposée",
+    "vitrine": "S-14",
+    "depuis": "2046-09-20"
+   }
+  },
+  {
+   "id": "MR-052",
+   "fields": {
+    "titre": "Thérapie génique de la drépanocytose",
+    "annee": "2023",
+    "source": "FDA, 2023",
+    "statut": "exposée",
+    "vitrine": "S-11",
+    "depuis": "2046-03-02"
+   }
+  },
+  {
+   "id": "MR-055",
+   "fields": {
+    "titre": "Œil bionique",
+    "annee": "2038",
+    "source": "Nature, 2038",
+    "statut": "exposée",
+    "vitrine": "S-12",
+    "depuis": "2046-04-15"
+   }
+  },
+  {
+   "id": "MR-057",
+   "fields": {
+    "titre": "Cœur artificiel autonome",
+    "annee": "2041",
+    "source": "Lancet, 2041",
+    "statut": "en réserve",
+    "vitrine": "",
+    "depuis": ""
+   }
+  },
+  {
+   "id": "MR-060",
+   "fields": {
+    "titre": "Implant cochléaire régénératif",
+    "annee": "2033",
+    "source": "Cell, 2033",
+    "statut": "exposée",
+    "vitrine": "S-16",
+    "depuis": "2046-10-01"
+   }
+  },
+  {
+   "id": "MR-062",
+   "fields": {
+    "titre": "Diagnostic par la voix",
+    "annee": "2036",
+    "source": "Nature Medicine, 2036",
+    "statut": "exposée",
+    "vitrine": "S-15",
+    "depuis": "2046-04-15"
+   }
+  },
+  {
+   "id": "MR-064",
+   "fields": {
+    "titre": "Greffe d'utérus",
+    "annee": "2014",
+    "source": "Lancet, 2014",
+    "statut": "retirée",
+    "vitrine": "",
+    "depuis": ""
+   }
+  },
+  {
+   "id": "MR-066",
+   "fields": {
+    "titre": "Nanorobots anticancer",
+    "annee": "2044",
+    "source": "Science, 2044",
+    "statut": "exposée",
+    "vitrine": "S-17",
+    "depuis": "2046-09-20"
+   }
+  },
+  {
+   "id": "MR-068",
+   "fields": {
+    "titre": "Vaccin universel contre la grippe",
+    "annee": "2039",
+    "source": "OMS, 2039",
+    "statut": "exposée",
+    "vitrine": "S-19",
+    "depuis": "2046-09-20"
+   }
+  }
+ ],
+ "scenarios": {
+  "propre": {
+   "label": "Inventaire propre",
+   "description": "Aucune anomalie : PROOF ne doit rien signaler.",
+   "patch": {}
+  },
+  "doublon": {
+   "label": "Doublon",
+   "description": "MR-047 est saisie une seconde fois pour la même réussite que MR-031.",
+   "patch": {
+    "MR-047": {
+     "titre": "Vaccin ARN messager",
+     "annee": "2020",
+     "source": "NEJM, 2020"
+    }
+   }
+  },
+  "donnee_manquante": {
+   "label": "Donnée manquante",
+   "description": "MR-060 a perdu son année et sa source.",
+   "patch": {
+    "MR-060": {
+     "annee": "",
+     "source": ""
+    }
+   }
+  },
+  "incoherence": {
+   "label": "Incohérences",
+   "description": "MR-049 est datée de 2051 ; MR-057 est « en réserve » mais occupe une vitrine.",
+   "patch": {
+    "MR-049": {
+     "annee": "2051"
+    },
+    "MR-057": {
+     "vitrine": "S-18",
+     "depuis": "2046-11-12"
+    }
+   }
+  },
+  "complet": {
+   "label": "Les quatre anomalies",
+   "description": "Le cas de démonstration : doublon, donnée manquante et deux incohérences.",
+   "patch": {
+    "MR-047": {
+     "titre": "Vaccin ARN messager",
+     "annee": "2020",
+     "source": "NEJM, 2020"
+    },
+    "MR-060": {
+     "annee": "",
+     "source": ""
+    },
+    "MR-049": {
+     "annee": "2051"
+    },
+    "MR-057": {
+     "vitrine": "S-18",
+     "depuis": "2046-11-12"
+    }
+   }
+  }
+ },
+ "default_scenario": "complet"
+}

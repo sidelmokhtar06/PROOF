@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from detective import REVIEW_STATUSES, investigate
 
 from .models import Investigation, iso
-from .subject import RESULTS, RULES, get_records
+from .subject import COUNTING_RULE, RESULTS, RULES, get_records, scenario_list
 
 
 def error(code, message, status):
@@ -21,34 +21,63 @@ def not_found(what):
 @api_view(["GET"])
 def results(request):
     out = []
+    try:
+        records, default = get_records()  # what the app shows today; replayed scenarios don't change it
+    except (OSError, ValueError) as e:
+        return error("cannot_check", f"The national app's data could not be read: {e}", 422)
     for key, result in RESULTS.items():
-        latest = Investigation.objects.filter(result_key=key).order_by("-created_at", "-id").first()
+        latest = (Investigation.objects.filter(result_key=key, scenario=default)
+                  .order_by("-created_at", "-id").first())
         if latest:
             inv = latest.run()
             value = inv["result"]["current_value"]
             verification = {"status": inv["status"], "investigation_id": inv["id"], "checked_at": inv["created_at"]}
         else:
-            value = investigate(get_records(), result, RULES[key])["result"]["original_value"]
+            value = investigate(records, result, RULES[key])["result"]["original_value"]
             verification = None
         out.append({"key": key, "label": result.label, "value": value, "unit": result.unit,
                     "verification": verification})
     return Response(out)
 
 
-@api_view(["POST"])
+@api_view(["GET"])
+def scenarios(request):
+    """The data cases that can be replayed (clean, duplicate, missing value, inconsistency, all)."""
+    return Response(scenario_list())
+
+
+@api_view(["GET", "POST"])
 @transaction.atomic
-def create_investigation(request):
+def investigations(request):
+    if request.method == "GET":
+        # Every investigation, newest first: past decisions and their reasons stay consultable.
+        out = []
+        for inv in Investigation.objects.order_by("-created_at", "-id"):
+            body = inv.run()
+            out.append({"id": inv.id, "created_at": body["created_at"], "status": body["status"],
+                        "scenario": inv.scenario, "result": body["result"],
+                        "reviewed": sum(f["review"]["status"] != "pending" for f in body["findings"]),
+                        "findings": len(body["findings"])})
+        return Response(out)
+
     key = request.data.get("result_key")
     if key not in RESULTS:
         return error("invalid_input", f"Unknown result_key. Expected one of: {', '.join(RESULTS)}.", 400)
-    records = get_records()
+    try:
+        records, scenario = get_records(request.data.get("scenario"))
+    except KeyError:
+        names = ", ".join(s["key"] for s in scenario_list())
+        return error("invalid_input", f"Unknown scenario. Expected one of: {names}.", 400)
+    except (OSError, ValueError) as e:
+        return error("cannot_check", f"The national app's data could not be read: {e}", 422)
     if not records:
         return error("cannot_check", "There is no source data to check.", 422)
 
-    inv = Investigation.objects.create(id=Investigation.next_id(), result_key=key, records=records)
+    inv = Investigation.objects.create(id=Investigation.next_id(), result_key=key, records=records,
+                                       scenario=scenario)
     body = inv.run()
     label = RESULTS[key].label
-    inv.log("investigation_started", f"Verification of '{label}' started.")
+    inv.log("investigation_started", f"Verification of '{label}' started (data: {scenario}).")
     counts = {s: sum(c["status"] == s for c in body["checks"]) for s in ("passed", "flagged", "not_applicable")}
     summary = ", ".join(f"{n} {s.replace('_', ' ')}" for s, n in counts.items() if n)
     inv.log("checks_completed", f"{len(body['checks'])} checks completed: {summary}.")
@@ -91,6 +120,23 @@ def review_finding(request, finding_id):
         r = after["result"]
         inv.log("result_recalculated", f"{r['label']}: {old} → {new} {r['unit']}. {r['formula']}", finding_id)
     return Response(after)
+
+
+@api_view(["GET"])
+def sources(request, inv_id):
+    """Every source record of the investigation and whether the rule counts it: where the number comes from."""
+    inv = Investigation.objects.filter(pk=inv_id).first()
+    if not inv:
+        return not_found("Investigation")
+    body, result = inv.run(), RESULTS[inv.result_key]
+    flagged = {r["id"]: r["finding_ids"] for r in body["records"]}
+    return Response({
+        "result": body["result"],
+        "counting_rule": COUNTING_RULE.get(inv.result_key, ""),
+        "scenario": inv.scenario,
+        "records": [{"id": r["id"], "fields": r["fields"], "counted": result.counts_record(r),
+                     "finding_ids": flagged.get(r["id"], [])} for r in inv.records],
+    })
 
 
 @api_view(["GET"])

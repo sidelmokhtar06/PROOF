@@ -146,3 +146,30 @@ class StableIds(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NewOptions(unittest.TestCase):
+    """normalize / similar_if on UniqueKey, several fields on RequiredField, wording hooks."""
+    RES = ResultDef(key="n", label="n", unit="items", source_name="s",
+                    counts_record=lambda r: True, compute=len, formula=lambda c, v: str(v))
+
+    def test_normalized_duplicate_and_lookalike(self):
+        rule = UniqueKey("title", "year", normalize={"title": lambda s: s.lower().replace("-", " ")},
+                         similar_if=lambda a, b: a["title"][:3] == b["title"][:3],
+                         id="U", label="u", rule_text="u", title="Twice", **TEXT)
+        recs = [{"id": "A", "fields": {"title": "Re-Use", "year": "1"}},
+                {"id": "B", "fields": {"title": "re use", "year": "1"}},
+                {"id": "C", "fields": {"title": "Re-Do", "year": "2"}}]
+        [f] = investigate(recs, self.RES, [rule])["findings"]
+        self.assertEqual((f["title"], f["record_ids"], f["context_ids"]), ("Twice", ["A", "B"], ["C"]))
+        self.assertEqual((f["fields"], f["impact_if_confirmed"]), (["title", "year"], -1))
+
+    def test_required_fields_one_finding_per_record(self):
+        rule = RequiredField("a", "b", id="R", label="r", rule_text="r",
+                             explain=lambda r: f"{r['id']} incomplete",
+                             suggested_reasons={"confirmed": ["ok"]}, **TEXT)
+        recs = [{"id": "X", "fields": {"a": "", "b": None}}, {"id": "Y", "fields": {"a": "1", "b": ""}},
+                {"id": "Z", "fields": {"a": "1", "b": "2"}}]
+        fs = investigate(recs, self.RES, [rule])["findings"]
+        self.assertEqual([(f["record_ids"], f["fields"]) for f in fs], [(["X"], ["a", "b"]), (["Y"], ["b"])])
+        self.assertEqual((fs[0]["explanation"], fs[0]["suggested_reasons"]), ("X incomplete", {"confirmed": ["ok"]}))
