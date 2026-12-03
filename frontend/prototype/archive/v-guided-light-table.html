@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PROOF Light Table</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Direction (unslop): Product — PROOF shows where a museum app's number comes from, what in the inventory looks wrong, and records a person's decision on each point.
+   Character — exact, patient, unhurried. World — the museum registrar's office: inventory, provenance file, cartels, ink stamp.
+   Moments — the room's cartel with its figure; the display-case map. Signature — a flat ink stamp, only when a person decides.
+   Layout: three zones. Steps (left) · one lit section (centre) · Vera's dock with the only primary action (bottom). Single light theme by choice: paper and ink. */
+:root{
+  color-scheme:light;
+  --bg:#fafafa; --card:#ffffff; --raised:#f4f4f5; --line:rgba(23,23,23,.08); --line-2:rgba(23,23,23,.14);
+  --text:#171717; --text-2:#525252; --muted:#737373;
+  --ink:#2b48c2; --ink-soft:#eef1fb; --ink-line:rgba(43,72,194,.28);
+  --pos:#15803d; --pos-bg:#ecfdf3; --att:#b45309; --att-bg:#fff4e0; --neg:#dc2626; --neg-bg:#fef2f2; --neu:#52525b; --neu-bg:#f4f4f5;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 14px/20px var(--sans);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 184px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:40;background:var(--bg)}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.ic{flex:none;display:block}
+.meta{font:400 12px/16px var(--mono);color:var(--muted)}
+.cap{font-size:13px;line-height:20px;color:var(--text-2)}
+
+/* top bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:var(--bg);border-bottom:1px solid var(--line);margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding-inline:max(16px,env(safe-area-inset-left,0px))}
+.top .in{max-width:1440px;margin:0 auto;min-height:56px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:8px}
+.logo{font:600 16px/1 var(--sans);letter-spacing:.02em}
+.crumbs{flex:1;min-width:0;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumbs b{color:var(--text);font-weight:500}
+.seg{display:inline-flex;padding:2px;border-radius:10px;background:var(--raised);border:1px solid var(--line)}
+.seg button{border:0;background:none;height:28px;padding:0 12px;border-radius:8px;font-size:13px;color:var(--text-2);cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.ctl{height:32px;display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:8px;border:1px solid var(--line-2);background:var(--card);font-size:13px;color:var(--text-2);cursor:pointer;transition:background-color .15s var(--ease)}
+.ctl:hover{background:var(--raised);color:var(--text)}
+select.ctl{appearance:none;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+
+/* shell */
+.shell{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start;max-width:1440px;margin:24px auto 0}
+@media (max-width:1000px){.shell{grid-template-columns:minmax(0,1fr)}.stepsnav{display:none}}
+.stepsnav{position:sticky;top:calc(env(safe-area-inset-top,0px) + 80px)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.steps .head{padding:0 8px 8px;font-size:12px;color:var(--muted)}
+.steps button{width:100%;height:36px;display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;align-items:center;padding:0 8px;border:0;border-radius:8px;background:none;text-align:left;font-size:14px;color:var(--muted);cursor:default}
+.steps .num{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:500 11px/1 var(--mono);border:1px solid var(--line-2)}
+.steps li.done button{color:var(--text-2);cursor:pointer}
+.steps li.done .num{border-color:transparent;color:var(--pos)}
+.steps li.done button:hover{background:var(--raised)}
+.steps li.now button{background:var(--card);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-2);cursor:pointer}
+.steps li.now .num{background:var(--ink);border-color:var(--ink);color:#fff}
+
+main{display:grid;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;min-width:0;scroll-margin-top:80px;transition:opacity .3s var(--ease),border-color .3s var(--ease)}
+.cardhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:20px 24px 0}
+.cardhead h2{margin:0;font:500 16px/24px var(--sans)}
+.cardhead h2 span{color:var(--muted);font:400 13px/20px var(--mono);margin-right:8px}
+.cardbody{padding:16px 24px 24px}
+.soon{display:none;font-size:12px;color:var(--muted)}
+.empty{color:var(--muted);font-size:13px;margin:0}
+
+/* focus system */
+.focus .card.future{opacity:.5}
+.focus .card.future > :not(.cardhead){display:none}
+.focus .card.future .cardhead{padding-bottom:20px}
+.focus .card.future .soon{display:inline}
+.focus .card.future .cardhead > :not(h2):not(.soon){display:none}
+.focus .card.past{opacity:.6}
+.focus .card.past:hover,.focus .card.past:focus-within{opacity:1}
+.focus .card.active{border-color:var(--ink-line)}
+.spotlight main > .card:not(#s-data){opacity:.2;pointer-events:none}
+.spotlight #s-data .checklist{opacity:.4}
+
+/* moment 1: the room cartel inside the museum app */
+.appwrap{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:32px;align-items:center}
+@media (max-width:760px){.appwrap{grid-template-columns:minmax(0,1fr);gap:24px}}
+.host{border-radius:16px;background:var(--raised);padding:8px}
+.host .bar{display:flex;justify-content:space-between;padding:4px 8px 8px;font-size:12px;color:var(--muted)}
+.cartel{background:var(--card);border-radius:8px;padding:24px;display:grid;gap:16px;box-shadow:0 8px 24px rgba(0,0,0,.06)}
+.cartel .rule{height:2px;width:32px;background:var(--text)}
+.cartel h3{margin:0;font:500 20px/28px var(--sans)}
+.cartel .sub{color:var(--text-2);font-size:13px;line-height:20px;margin-top:4px}
+.fig{display:flex;align-items:flex-end;gap:12px}
+.odo{display:inline-flex;font:500 64px/1 var(--sans);letter-spacing:-.03em;height:1em;overflow:hidden;font-variant-numeric:tabular-nums}
+.odo .col{display:flex;flex-direction:column;transition:transform .9s var(--ease)}
+.odo .col span{height:1em;display:block}
+.fig small{font-size:13px;line-height:20px;color:var(--text-2);padding-bottom:8px}
+.was{font:400 12px/16px var(--mono);color:var(--muted)}
+.was s{color:var(--text-2)}
+.seal{width:100%;display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 12px 8px 8px;border-radius:8px;border:1px solid var(--line-2);background:var(--card);cursor:pointer;text-align:left;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.seal:hover{background:var(--raised)}
+.seal .badge{width:32px;height:32px;border-radius:6px;display:grid;place-items:center;background:var(--raised);color:var(--muted)}
+.seal b{display:block;font-weight:500;font-size:13px;line-height:20px}
+.seal small{display:block;font-size:12px;line-height:16px;color:var(--text-2)}
+.seal .by{font:500 11px/1 var(--mono);color:var(--muted);letter-spacing:.04em}
+.seal[data-s="needs_attention"] .badge{background:var(--att-bg);color:var(--att)}
+.seal[data-s="verified_by_checks"] .badge{background:var(--pos-bg);color:var(--pos)}
+.seal[data-s="inconclusive"] .badge{background:var(--neu-bg);color:var(--neu)}
+.seal[data-s="scanning"] .badge{color:var(--ink)}
+.seal[data-s="scanning"] .badge .ic{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hostbtn{height:36px;border-radius:8px;border:1px solid var(--line-2);background:var(--card);font-size:13px;color:var(--text-2)}
+.intro .eyebrow{font-size:13px;color:var(--muted)}
+.intro h1{margin:8px 0 0;font:500 32px/40px var(--sans);letter-spacing:-.01em;text-wrap:balance;max-width:20ch}
+.intro p{color:var(--text-2);max-width:56ch;margin:16px 0 0;font-size:15px;line-height:24px}
+.intro .limit{font-size:13px;line-height:20px;padding-left:12px;border-left:2px solid var(--line-2)}
+.intro .limit b{color:var(--text);font-weight:500}
+
+/* provenance graph */
+.canvas{margin:16px 24px 8px;border-radius:8px;background:var(--raised);overflow-x:auto}
+.canvas svg{display:block;width:100%;min-width:640px;height:auto}
+.hintline{padding:0 24px 20px;font-size:13px;color:var(--muted)}
+.node rect{fill:var(--card);stroke:var(--line-2);stroke-width:1;transition:stroke .15s}
+.node .nl{fill:var(--muted);font:400 11px var(--sans)}
+.node .nv{fill:var(--text);font:500 14px var(--sans)}
+.node.result rect{stroke:var(--ink);stroke-width:1.5}
+.node.result .nv{font:500 36px var(--sans);letter-spacing:-.02em}
+.node{opacity:0;transition:opacity .4s var(--ease)}
+.node.on{opacity:1}
+.node.sel rect{stroke:var(--ink);stroke-width:1.5}
+[data-act]{cursor:pointer}
+[data-act]:hover rect{stroke:var(--ink)}
+.edge{fill:none;stroke:#a1a1aa;stroke-width:1.25;opacity:0;transition:opacity .4s var(--ease)}
+.edge.on{opacity:1}
+.edge.cut{stroke-dasharray:3 4}
+.edge.fe{stroke:var(--att);stroke-width:1}
+.bdg text{font:500 10px var(--mono)}
+.bdg.pending rect{fill:var(--att-bg);stroke:var(--att)}.bdg.pending text{fill:var(--att)}
+.bdg.confirmed rect{fill:var(--pos-bg);stroke:var(--pos)}.bdg.confirmed text{fill:var(--pos)}
+.bdg.rejected rect{fill:var(--neu-bg);stroke:#a1a1aa}.bdg.rejected text{fill:var(--neu)}
+.bdg.needs_info rect{fill:var(--card);stroke:var(--att);stroke-dasharray:2 2}.bdg.needs_info text{fill:var(--att)}
+
+/* inventory + checks */
+.checklist{list-style:none;margin:16px 24px 0;padding:0;border:1px solid var(--line);border-radius:8px;transition:opacity .3s var(--ease)}
+.checklist li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:48px;padding:8px 16px;border-top:1px solid var(--line);color:var(--muted)}
+.checklist li:first-child{border-top:0}
+.checklist li b{display:block;font-weight:500;color:var(--text-2)}
+.checklist li code{font:400 12px/16px var(--mono);color:var(--muted)}
+.checklist li .res{font-size:13px}
+.checklist li.done b{color:var(--text)}
+.checklist li.done.ok .ic,.checklist li.done.ok .res{color:var(--pos)}
+.checklist li.done.flag .ic,.checklist li.done.flag .res{color:var(--att)}
+.filterbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 24px 0;font-size:13px;color:var(--text-2)}
+.filterbar[hidden]{display:none}
+.filterbar button{height:28px;display:inline-flex;align-items:center;gap:4px;padding:0 8px;border-radius:6px;border:1px solid var(--line-2);background:var(--card);font-size:12px;cursor:pointer}
+.grid{position:relative;margin:12px 24px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.grid .scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font:400 13px/20px var(--sans);font-variant-numeric:tabular-nums}
+#inv{min-width:920px}
+th{font:400 12px/16px var(--sans);color:var(--muted);text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--raised);white-space:nowrap}
+th.c{text-align:center}
+td{height:36px;padding:0 12px;border-bottom:1px solid var(--line);white-space:nowrap;transition:background-color .2s var(--ease)}
+tbody tr:last-child td{border-bottom:0}
+td.id{font:400 12px var(--mono);color:var(--muted)}
+#rows tr{opacity:.3;transition:opacity .2s var(--ease)}
+#rows tr.read{opacity:1}
+#rows tr.hide{display:none}
+tr.cx td:not(.c){color:var(--muted)}
+td.c{text-align:center;width:72px}
+.cell{display:inline-block;width:20px;height:12px;border-radius:3px;border:1px dashed var(--line-2);vertical-align:middle;transition:background-color .3s var(--ease)}
+.cell.ok{background:#cfead9;border:0}
+.cell.flag{background:var(--att);border:0}
+.cell.na{border-style:dotted}
+.cell.resolved{background:var(--raised);border:1px solid #a1a1aa}
+.void{color:var(--neg)}
+tr.flagged td:first-child{box-shadow:inset 2px 0 var(--att)}
+tr.excluded td:not(.c){text-decoration:line-through;color:var(--muted)}
+tr.included td:not(.c){color:var(--text)}
+tr.included td:first-child{box-shadow:inset 2px 0 var(--pos)}
+tr.clear td:first-child{box-shadow:inset 2px 0 var(--pos)}
+.picking #rows tr{cursor:pointer}
+.picking #rows tr:hover td{background:var(--raised)}
+tr.sel td{background:var(--ink-soft)!important}
+.hintref #rows td:nth-child(2){color:var(--ink)}
+.beam{position:absolute;left:0;right:0;height:36px;top:0;pointer-events:none;opacity:0;transition:opacity .2s var(--ease);background:rgba(43,72,194,.06);border-bottom:1.5px solid var(--ink)}
+.beam.on{opacity:1}
+.loupe{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s var(--ease);background:radial-gradient(circle 140px at var(--x,50%) var(--y,40%),transparent 0,transparent 60%,rgba(250,250,250,.9) 100%)}
+.loupe.on{opacity:1}
+.gridfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 24px 20px;font-size:12px;color:var(--muted)}
+.gridfoot button{display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:0;color:var(--ink);cursor:pointer;font-size:13px}
+.task{display:none;color:var(--ink);font-size:13px}
+.picking ~ .gridfoot .task{display:inline}
+.legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+
+/* findings */
+.reviewer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--text-2)}
+.reviewer input{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line-2);background:var(--card);font-size:13px;width:220px;max-width:100%}
+.findings{display:grid;gap:16px}
+.fd{display:grid;grid-template-columns:40px minmax(0,1fr);border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;position:relative;scroll-margin-top:96px;transition:border-color .3s var(--ease)}
+.fd.enter{animation:enter .4s var(--ease)}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}}
+.fd.current{border-color:var(--ink)}
+.stub{position:relative;background:var(--raised);border-right:1px dashed var(--line-2);display:grid;place-items:center}
+.stub::before{content:"";position:absolute;top:12px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line-2)}
+.stub span{writing-mode:vertical-rl;transform:rotate(180deg);font:400 12px var(--mono);color:var(--muted)}
+.fdmain{min-width:0}
+.fdh{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;padding:16px 20px;border-bottom:1px solid var(--line)}
+.fdh h3{margin:4px 0 0;font:500 16px/24px var(--sans);text-wrap:balance}
+.kind{font-size:12px;line-height:16px;color:var(--muted)}
+.tag{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:6px;font-size:12px;background:var(--att-bg);color:var(--att)}
+.tag.confirmed{background:var(--pos-bg);color:var(--pos)}.tag.rejected{background:var(--neu-bg);color:var(--neu)}.tag.needs_info{background:var(--card);color:var(--att);box-shadow:inset 0 0 0 1px var(--att)}
+.fdb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding:16px 20px}
+@media (max-width:800px){.fdb{grid-template-columns:minmax(0,1fr)}}
+.facts{display:grid;gap:12px;align-content:start}
+.facts .k{font-size:12px;line-height:16px;color:var(--muted)}
+.facts p{margin:2px 0 0;font-size:14px;line-height:20px}
+.delta{font:500 13px var(--mono)}
+.ev{border:1px solid var(--line);border-radius:8px;overflow-x:auto;align-self:start}
+.ev table{min-width:300px}
+.ev td{height:32px;padding:0 12px}
+.ev td.k{color:var(--muted);font-size:12px}
+.ev td.hit{background:var(--att-bg)}
+.ev td.pro{background:var(--pos-bg)}
+.ev td.eq{width:24px;text-align:center;color:var(--att);font-family:var(--mono)}
+.evkey{display:flex;gap:16px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.evkey i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
+.cleared{display:flex;gap:8px;align-items:flex-start;margin:0 20px 16px;padding:12px;border-radius:8px;background:var(--pos-bg);font-size:13px;line-height:20px}
+.cleared .ic{color:var(--pos);margin-top:2px}
+.rv{display:grid;gap:12px;padding:16px 20px;border-top:1px solid var(--line);background:var(--bg)}
+.rv.locked{color:var(--muted);font-size:13px}
+.rv .k{font-size:12px;color:var(--muted)}
+.opts{display:inline-flex;flex-wrap:wrap;gap:8px}
+.opts button{height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line-2);background:var(--card);font-size:13px;cursor:pointer;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.opts button:hover{background:var(--raised)}
+.opts button[aria-pressed="true"]{border-color:var(--ink);background:var(--ink-soft);color:var(--ink)}
+.sugg{display:flex;gap:8px;flex-wrap:wrap}
+.sugg button{min-height:28px;padding:4px 8px;border-radius:6px;border:1px dashed var(--line-2);background:none;font-size:12px;line-height:16px;color:var(--text-2);cursor:pointer;text-align:left}
+.sugg button:hover{background:var(--card);color:var(--text)}
+.rv textarea{width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--line-2);background:var(--card);font-size:14px;line-height:20px;resize:vertical}
+.rv textarea:focus{outline:none;border-color:var(--ink)}
+.err{color:var(--neg);font-size:13px;min-height:20px}
+.btn{height:40px;display:inline-flex;align-items:center;gap:8px;padding:0 16px;border-radius:8px;border:0;background:var(--ink);color:#fff;font:500 14px/1 var(--sans);cursor:pointer;white-space:nowrap;transition:background-color .15s var(--ease),transform .12s var(--ease)}
+.btn:hover{background:#2440ad}
+.btn:active{transform:scale(.98)}
+.btn.sec{background:var(--card);color:var(--text);border:1px solid var(--line-2)}
+.btn.sec:hover{background:var(--raised)}
+.done-line{font-size:14px;line-height:20px}
+.done-line span{color:var(--text-2)}
+.inkstamp{position:absolute;right:20px;bottom:16px;padding:4px 8px;border:2px solid var(--ink);border-radius:6px;color:var(--ink);font:500 13px/16px var(--mono);transform:rotate(-6deg);opacity:.9;pointer-events:none;animation:press .35s var(--ease)}
+@keyframes press{from{opacity:0;transform:rotate(-6deg) scale(1.06)}}
+
+/* moment 2: display-case map */
+.impact{display:grid;grid-template-columns:auto minmax(0,1fr);gap:32px;align-items:center}
+@media (max-width:760px){.impact{grid-template-columns:minmax(0,1fr)}}
+.cases{display:grid;grid-template-columns:repeat(6,32px);gap:8px}
+.case{display:inline-block;width:32px;height:32px;border-radius:6px;border:1px solid var(--line-2);background:var(--card);transition:background-color .4s var(--ease),border-color .4s var(--ease)}
+.case.on{background:#3f3f46;border-color:#3f3f46}
+.case.maybe-out{background:repeating-linear-gradient(135deg,var(--att-bg) 0 4px,#fde3b4 4px 8px);border-color:var(--att)}
+.case.maybe-in{border:1.5px dashed var(--att)}
+.case.out{background:var(--pos-bg);border-color:var(--pos)}
+.case.back{background:#3f3f46;border:2px solid var(--pos)}
+.case.empty{border-style:dashed;background:transparent}
+.case.mini{width:12px;height:12px;border-radius:3px}
+.wf{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wf .n{font:500 40px/1 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.wf .n.to{color:var(--ink)}
+.wf .step{height:24px;display:inline-flex;align-items:center;padding:0 8px;border-radius:6px;font:400 12px var(--mono);background:var(--att-bg);color:var(--att)}
+.wf .step.confirmed{background:var(--pos-bg);color:var(--pos)}
+.wf .step.rejected{background:var(--neu-bg);color:var(--muted);text-decoration:line-through}
+.wf .step.needs_info{background:var(--card);color:var(--att);box-shadow:inset 0 0 0 1px var(--att)}
+.wf .arrow{color:var(--muted)}
+.waterfall{display:grid;gap:12px}
+.risk{font-size:13px;line-height:20px;color:var(--text-2)}
+
+/* history */
+.log{list-style:none;margin:0;padding:0;display:grid}
+.log li{display:grid;grid-template-columns:64px 12px minmax(0,1fr);gap:12px;position:relative;padding-bottom:16px}
+.log li:last-child{padding-bottom:0}
+.log li:not(:last-child)::after{content:"";position:absolute;left:81px;top:16px;bottom:0;width:1px;background:var(--line-2)}
+.log time{font:400 12px/20px var(--mono);color:var(--muted)}
+.log .nd{width:8px;height:8px;border-radius:50%;border:1.5px solid #a1a1aa;background:var(--card);margin:6px 0 0 2px;position:relative;z-index:1}
+.log li[data-t="finding_created"] .nd{border-color:var(--att)}
+.log li[data-t="finding_reviewed"] .nd{border-color:var(--ink);background:var(--ink)}
+.log li[data-t="result_recalculated"] .nd{border-color:var(--pos);background:var(--pos)}
+.log .ty{display:block;font:400 12px/16px var(--mono);color:var(--muted)}
+details.notes{border-top:1px solid var(--line);padding:0 24px}
+details.notes summary{cursor:pointer;padding:16px 0;font-weight:500}
+.notes ul,.notes ol{margin:0 0 16px;padding-left:20px;display:grid;gap:4px;font-size:13px;line-height:20px;color:var(--text-2)}
+.notes code{font:12px var(--mono);color:var(--text)}
+
+/* Vera's dock */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:35;padding:0 max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+.dock .wrap{max-width:1440px;margin:0 auto;display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px}
+@media (max-width:1000px){.dock .wrap{grid-template-columns:minmax(0,1fr)}.dock .spacer{display:none}}
+.dockcard{pointer-events:auto;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--line-2);box-shadow:0 8px 24px rgba(0,0,0,.08)}
+@media (max-width:640px){.dockcard{grid-template-columns:40px minmax(0,1fr)}.vctl{grid-column:1 / -1;justify-content:flex-end}}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--raised);display:grid;place-items:center}
+.avatar .bars{display:flex;gap:2px;align-items:center;height:16px}
+.avatar .bars i{width:2px;height:4px;border-radius:1px;background:var(--muted)}
+.talking .avatar .bars i{background:var(--ink);animation:bar .4s var(--ease) infinite alternate}
+.talking .avatar .bars i:nth-child(2){animation-delay:.1s}.talking .avatar .bars i:nth-child(3){animation-delay:.2s}.talking .avatar .bars i:nth-child(4){animation-delay:.05s}
+@keyframes bar{to{height:14px}}
+.who{font-size:12px;line-height:16px;color:var(--muted);margin-bottom:4px}
+.who b{color:var(--text);font-weight:500}
+.line{font-size:15px;line-height:22px;min-height:22px;cursor:pointer}
+.caret{display:inline-block;width:1.5px;height:16px;background:var(--ink);vertical-align:-3px;margin-left:2px}
+.vctl{display:flex;gap:8px;flex-wrap:wrap}
+
+.bigstamp{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:50}
+.bigstamp span{padding:8px 24px;border:4px solid var(--ink);border-radius:8px;color:var(--ink);background:rgba(250,250,250,.85);font:500 clamp(32px,6vw,56px)/1.2 var(--mono);opacity:0;transform:rotate(-6deg)}
+.bigstamp.on span{animation:bigpress 1.8s var(--ease) forwards}
+@keyframes bigpress{0%{opacity:0;transform:rotate(-6deg) scale(1.06)}15%{opacity:1;transform:rotate(-6deg) scale(1)}75%{opacity:1}100%{opacity:0;transform:rotate(-6deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<header class="top"><div class="in">
+  <div class="logo">PROOF</div>
+  <div class="crumbs">Musée des réussites / Salle Santé / <b>Vérification INV-001</b></div>
+  <div class="seg" role="group" aria-label="Mode">
+    <button type="button" id="mGuided" aria-pressed="true">Enquête guidée</button>
+    <button type="button" id="mQuick" aria-pressed="false">Vue rapide</button>
+  </div>
+  <select class="ctl" id="ds" aria-label="Jeu de données">
+    <option value="demo">Inventaire avec 4 anomalies</option>
+    <option value="clean">Inventaire propre</option>
+  </select>
+  <button class="ctl" id="replay" type="button" data-ic="replay">Rejouer</button>
+  <button class="ctl" id="tVoice" type="button" aria-pressed="true" data-ic="vol">Voix</button>
+  <button class="ctl" id="tSfx" type="button" aria-pressed="true">Son</button>
+</div></header>
+
+<div class="shell">
+  <nav class="stepsnav" aria-label="Étapes de la vérification"><ol class="steps" id="steps"></ol></nav>
+
+  <main id="main" class="focus">
+    <section class="card" id="s-app" aria-label="Le chiffre dans l'application du musée">
+      <div class="cardbody appwrap" style="padding-top:24px">
+        <div class="host" aria-label="Application du musée">
+          <div class="bar"><span>Application du musée</span><span>Niveau 2</span></div>
+          <div class="cartel">
+            <div class="rule" aria-hidden="true"></div>
+            <div><h3>Salle Santé</h3><div class="sub">Les avancées médicales de 2006 à 2046</div></div>
+            <div class="fig"><span class="odo" id="odo"></span><small>réussites<br>exposées</small></div>
+            <div class="was" id="was" hidden></div>
+            <button class="seal" id="seal" type="button" data-s="none">
+              <span class="badge" id="sealIcon"></span>
+              <span><b id="sealTitle">Provenance non vérifiée</b><small id="sealSub">Vérifier d'où vient ce chiffre</small></span>
+              <span class="by">PROOF</span>
+            </button>
+            <button class="hostbtn" type="button" tabindex="-1" aria-hidden="true">Planifier ma visite</button>
+          </div>
+        </div>
+        <div class="intro">
+          <div class="eyebrow">Défi Data Detective · Musée des réussites de l'Humanité</div>
+          <h1>Salle Santé : 18 réussites exposées. Le chiffre est-il juste ?</h1>
+          <p>Un musée vérifie la provenance de ses œuvres. PROOF vérifie la provenance de ses chiffres : il relit l'inventaire, signale ce qui est manquant, incohérent ou en double, et montre ce qui changerait. Rien n'est corrigé sans une décision humaine, et chaque décision est consignée.</p>
+          <p class="limit"><b>Ce que PROOF ne peut pas savoir seul :</b> si une réussite est vraiment dans sa vitrine. Les contrôles trouvent ce qui est suspect ; une personne confirme ce qui est vrai.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="s-prov" aria-labelledby="h-prov">
+      <div class="cardhead"><h2 id="h-prov"><span>01</span>D'où vient ce chiffre</h2><span class="soon">À venir</span><span class="meta">source : inventaire · règles v1</span></div>
+      <div class="canvas"><svg id="graph" viewBox="0 0 760 250" role="img" aria-label="Provenance : inventaire, réussites exposées et non exposées, règle de comptage, résultat"></svg></div>
+      <div class="hintline">Touchez un nœud pour filtrer l'inventaire, ou un badge F-00x pour ouvrir son constat</div>
+    </section>
+
+    <section class="card" id="s-data" aria-labelledby="h-data">
+      <div class="cardhead"><h2 id="h-data"><span>02</span>L'inventaire et ses contrôles</h2><span class="soon">À venir</span><span class="meta" id="readout">0 / 21 fiches relues</span></div>
+      <ul class="checklist" id="checks"></ul>
+      <div class="filterbar" id="filterbar" hidden><span id="filtertext"></span><button type="button" id="clearfilter" data-ic="x">Tout afficher</button></div>
+      <div class="grid" id="gridbox">
+        <div class="scroll"><table id="inv"><thead><tr><th>Fiche</th><th>Titre</th><th>Année</th><th>Source</th><th>Statut</th><th>Vitrine</th><th>Exposée depuis</th><th class="c">Complète</th><th class="c">Unique</th><th class="c">Cohérente</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <div class="beam" id="beam"></div>
+        <div class="loupe" id="loupe"></div>
+      </div>
+      <div class="gridfoot">
+        <div class="legend"><span class="task">Touchez les deux fiches qui décrivent la même réussite</span><span><i class="cell ok"></i>conforme</span><span><i class="cell flag"></i>signalé</span><span><i class="cell na"></i>non comptée</span></div>
+        <button type="button" id="lights" hidden>Retirer la loupe</button>
+      </div>
+    </section>
+
+    <section class="card" id="s-find" aria-labelledby="h-find">
+      <div class="cardhead"><h2 id="h-find"><span>03</span>Constats et décisions</h2><span class="soon">À venir</span>
+        <label class="reviewer" for="reviewer">Signé par <input id="reviewer" value="Régisseuse des collections"></label></div>
+      <div class="cardbody"><div class="findings" id="findings"></div></div>
+    </section>
+
+    <section class="card" id="s-impact" aria-labelledby="h-impact">
+      <div class="cardhead"><h2 id="h-impact"><span>04</span>Ce qui change</h2><span class="soon">À venir</span><span class="meta">plan de la salle · 24 vitrines</span></div>
+      <div class="cardbody impact">
+        <div class="cases" id="cases" role="img" aria-label="Plan des 24 vitrines de la salle Santé"></div>
+        <div class="waterfall" id="wf"></div>
+      </div>
+    </section>
+
+    <section class="card" id="s-hist" aria-labelledby="h-hist">
+      <div class="cardhead"><h2 id="h-hist"><span>05</span>Registre des décisions</h2><span class="soon">À venir</span><span class="meta">ajout seul · rien n'est effacé</span></div>
+      <div class="cardbody"><ol class="log" id="log"></ol><p class="empty" id="logEmpty">Chaque étape et chaque décision seront consignées ici</p></div>
+      <details class="notes">
+        <summary>Script de Vera, à générer en audio (un fichier par ligne)</summary>
+        <ol id="script"></ol>
+      </details>
+      <details class="notes">
+        <summary>Build notes (frontend)</summary>
+        <ul>
+          <li>Findings come from three generic rules in <code>detect()</code>: completeness, uniqueness (normalised title + year) and consistency (year outside 2006–2046, "en réserve" but displayed). The adapter only has to map the museum app's records to these fields.</li>
+          <li>Voice: set <code>AUDIO_BASE</code> to a folder of generated files named after the script keys; browser speech is the fallback.</li>
+          <li>Deep links: <code>#constat-F-002</code> opens the quick view on that finding.</li>
+          <li>Design pass with unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+</div>
+
+<div class="dock"><div class="wrap"><div class="spacer"></div>
+  <div class="dockcard" id="dockcard">
+    <div class="avatar" aria-hidden="true"><div class="bars"><i></i><i></i><i></i><i></i></div></div>
+    <div><div class="who"><b>Vera</b> · archiviste du musée <span id="stepLabel"></span></div><div class="line" id="line" aria-live="polite" title="Cliquer pour passer"></div></div>
+    <div class="vctl" id="vctl"></div>
+  </div>
+</div></div>
+
+<div class="bigstamp" id="bigstamp"><span></span></div>
+
+<script>
+(() => {
+/* ============ config ============ */
+const AUDIO_BASE = '';  /* e.g. 'voix/' once Vera's lines are generated as <key>.mp3 */
+const ORIGINAL = 18, CASES = 24, PERIOD = [2006, 2046];
+
+/* ============ icons (lucide, 1.5 stroke) ============ */
+const ICONS = {
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  arrow:'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  replay:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  vol:'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+  mute:'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  alert:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  help:'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  loader:'<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+  shield:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  dot:'<circle cx="12" cy="12" r="4"/>',
+};
+const ic = (n, s) => `<svg class="ic" width="${s||16}" height="${s||16}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
+document.querySelectorAll('[data-ic]').forEach(el => el.insertAdjacentHTML('afterbegin', ic(el.dataset.ic)));
+
+/* ============ data: the Salle Santé inventory ============ */
+const BASE = [
+  ["MR-011","Pancréas artificiel","2016","FDA, 2016","exposée","S-01","2046-03-02"],
+  ["MR-014","IRM à 7 teslas","2017","FDA, 2017","exposée","S-02","2046-03-02"],
+  ["MR-019","Édition génomique CRISPR-Cas9","2012","Science, 2012","exposée","S-03","2046-03-02"],
+  ["MR-022","Organoïdes cérébraux","2013","Nature, 2013","exposée","S-04","2046-03-02"],
+  ["MR-027","Rein bio-imprimé","2034","Lancet, 2034","exposée","S-05","2046-04-15"],
+  ["MR-031","Vaccin à ARN messager","2020","NEJM, 2020","exposée","S-06","2046-03-02"],
+  ["MR-036","Exosquelette de marche","2026","Archives du musée","exposée","S-07","2046-04-15"],
+  ["MR-038","Main prothétique sensible","2024","Science Robotics, 2024","en réserve","",""],
+  ["MR-040","Halicine, antibiotique trouvé par IA","2020","Cell, 2020","exposée","S-08","2046-03-02"],
+  ["MR-042","Pancréas bioartificiel","2031","NEJM, 2031","exposée","S-09","2046-04-15"],
+  ["MR-044","Vaccin antipaludique R21","2023","OMS, 2023","exposée","S-10","2046-03-02"],
+  ["MR-047","Vaccin ARN messager","2020","NEJM, 2020","exposée","S-13","2046-09-20"],
+  ["MR-049","Greffe de cornée imprimée en 3D","2051","Archives du musée","exposée","S-14","2046-09-20"],
+  ["MR-052","Thérapie génique de la drépanocytose","2023","FDA, 2023","exposée","S-11","2046-03-02"],
+  ["MR-055","Œil bionique","2038","Nature, 2038","exposée","S-12","2046-04-15"],
+  ["MR-057","Cœur artificiel autonome","2041","Lancet, 2041","en réserve","S-18","2046-11-12"],
+  ["MR-060","Implant cochléaire régénératif","","","exposée","S-16","2046-10-01"],
+  ["MR-062","Diagnostic par la voix","2036","Nature Medicine, 2036","exposée","S-15","2046-04-15"],
+  ["MR-064","Greffe d'utérus","2014","Lancet, 2014","retirée","",""],
+  ["MR-066","Nanorobots anticancer","2044","Science, 2044","exposée","S-17","2046-09-20"],
+  ["MR-068","Vaccin universel contre la grippe","2039","OMS, 2039","exposée","S-19","2046-09-20"],
+];
+const CLEAN_FIX = {
+  "MR-047":{titre:"Vaccin ARN contre le mélanome", annee:"2028", source:"Nature, 2028"},
+  "MR-049":{annee:"2031"},
+  "MR-057":{vitrine:"", depuis:""},
+  "MR-060":{annee:"2033", source:"Cell, 2033"},
+};
+function dataset(ds){
+  return BASE.map(([id,titre,annee,source,statut,vitrine,depuis]) =>
+    ({id, f:Object.assign({titre,annee,source,statut,vitrine,depuis}, ds === 'clean' ? (CLEAN_FIX[id] || {}) : {})}));
+}
+const CHECKS = [
+  {id:"CHK-FICHE-COMPLETE", dim:"Complétude", label:"Chaque réussite exposée a une année et une source", rule:"année ≠ vide · source ≠ vide"},
+  {id:"CHK-REUSSITE-UNIQUE", dim:"Unicité", label:"Aucune réussite n'est inventoriée deux fois", rule:"titre normalisé + année uniques"},
+  {id:"CHK-COHERENCE", dim:"Cohérence", label:"Années et statuts sont cohérents", rule:"2006 ≤ année ≤ 2046 · en réserve ⇒ sans vitrine"},
+];
+const counts = r => r.f.statut === 'exposée';
+const day = iso => iso ? iso.slice(8,10) + '/' + iso.slice(5,7) + '/' + iso.slice(0,4) : '';
+const STOP = new Set(['a','de','du','des','la','le','les','l','d','en','et','au','aux','par','pour','contre','un','une']);
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w => w && !STOP.has(w)).join(' ');
+
+/* ============ engine: three generic rules ============ */
+function detect(recs){
+  const c = recs.filter(counts), out = []; let n = 0;
+  const id = () => 'F-' + String(++n).padStart(3,'0');
+  const groups = {};
+  c.filter(r => r.f.annee).forEach(r => { const k = norm(r.f.titre) + '|' + r.f.annee; (groups[k] = groups[k] || []).push(r); });
+  Object.values(groups).filter(g => g.length > 1).forEach(g => {
+    const first = norm(g[0].f.titre).split(' ')[0];
+    const look = c.filter(r => !g.includes(r) && norm(r.f.titre).split(' ')[0] === first);
+    out.push({id:id(), type:'duplicate', rule:'CHK-REUSSITE-UNIQUE', record_ids:g.map(r => r.id), effect:'exclude', target:g[1].id, impact:-1,
+      title:'La même réussite inventoriée deux fois',
+      explanation:`${g[0].id} « ${g[0].f.titre} » et ${g[1].id} « ${g[1].f.titre} » ont le même titre à un mot près, la même année (${g[0].f.annee}) et la même source.`,
+      why:"La salle annonce une réussite de plus qu'elle n'en expose. Un visiteur cherchera une seconde vitrine qui n'existe pas.",
+      action:`Vérifier les vitrines ${g[0].f.vitrine} et ${g[1].f.vitrine}, puis retirer la fiche en double.`,
+      hot:['titre','annee','source'], pro:[], cleared:look, say:['f_dup', ...(look.length ? ['f_dup2'] : [])],
+      sugg:{confirmed:['Même réussite, même année, même source : une seule fiche saisie deux fois.'],rejected:['Deux vitrines distinctes : la découverte et sa première campagne.'],needs_info:[`Passer voir les vitrines ${g[0].f.vitrine} et ${g[1].f.vitrine}.`]}});
+  });
+  c.filter(r => r.f.annee && (+r.f.annee < PERIOD[0] || +r.f.annee > PERIOD[1])).forEach(r => out.push({id:id(), type:'inconsistent', rule:'CHK-COHERENCE', record_ids:[r.id], effect:'exclude', target:r.id, impact:-1,
+    title:'Une date hors de la période du musée',
+    explanation:`${r.id} « ${r.f.titre} » est datée de ${r.f.annee}, alors que le musée couvre ${PERIOD[0]} à ${PERIOD[1]}.`,
+    why:"Soit l'année est fausse, soit la réussite n'a pas sa place dans ce musée. Dans les deux cas, le chiffre affiché n'est pas fiable.",
+    action:"Retrouver l'année dans la source, puis corriger la fiche ou retirer la réussite du parcours.", hot:['annee'], pro:['vitrine'], cleared:[], say:['f_year'],
+    sugg:{confirmed:['Date impossible et aucune source : fiche retirée du parcours.'],rejected:["Faute de frappe : la réussite date de 2031, la fiche sera corrigée."],needs_info:["Demander l'année exacte au conservateur."]}}));
+  recs.filter(r => r.f.statut === 'en réserve' && r.f.vitrine && r.f.depuis).forEach(r => out.push({id:id(), type:'inconsistent', rule:'CHK-COHERENCE', record_ids:[r.id], effect:'include', target:r.id, impact:+1,
+    title:'En réserve, mais installée en vitrine',
+    explanation:`${r.id} « ${r.f.titre} » a le statut « en réserve », mais elle occupe la vitrine ${r.f.vitrine} depuis le ${day(r.f.depuis)}.`,
+    why:"Si elle est bien en salle, l'application cache une réussite que les visiteurs peuvent voir.",
+    action:`Vérifier la vitrine ${r.f.vitrine} en salle.`, hot:['statut','vitrine','depuis'], pro:[], cleared:[], say:['f_reserve','f_reserve2'],
+    sugg:{confirmed:[`Vitrine ${r.f.vitrine} occupée, cartel en place : la réussite est exposée.`],rejected:["Vitrine préparée mais vide : l'installation est prévue plus tard."],needs_info:[`Passer voir la vitrine ${r.f.vitrine}.`]}}));
+  c.filter(r => !r.f.annee || !r.f.source).forEach(r => out.push({id:id(), type:'missing_value', rule:'CHK-FICHE-COMPLETE', record_ids:[r.id], effect:'exclude', target:r.id, impact:-1,
+    title:'Une fiche sans année ni source',
+    explanation:`${r.id} « ${r.f.titre} » n'a ${!r.f.annee && !r.f.source ? 'ni année ni source' : !r.f.annee ? 'pas d\'année' : 'pas de source'}.${r.f.vitrine ? ` Elle occupe pourtant la vitrine ${r.f.vitrine}.` : ''}`,
+    why:"Sans source, impossible de dire si la réussite a vraiment eu lieu.",
+    action:"Retrouver la source. Si elle existe, compléter la fiche ; sinon, la retirer.", hot:['annee','source'], pro:['vitrine','depuis'], cleared:[], say:['f_missing'],
+    sugg:{confirmed:['Aucune trace de cette réussite : fiche retirée.'],rejected:["Réussite bien exposée, fiche incomplète : l'année et la source seront ajoutées."],needs_info:['Demander la source au conservateur.']}}));
+  out.forEach(f => f.review = {status:'pending'});
+  return out;
+}
+
+/* ============ Vera's lines ============ */
+const VERA = {
+  idle:"Bonsoir. Je vérifie d'où viennent les chiffres du musée. Deux minutes, son conseillé.",
+  intro1:"Bonsoir, je suis Vera, archiviste du musée. Je vérifie les chiffres avant qu'on s'y fie.",
+  intro2:"La salle Santé annonce 18 réussites exposées : les fiches de l'inventaire marquées « exposée ».",
+  intro3:"Le comptage est simple. Mais nos souvenirs du futur s'effacent : l'inventaire est-il encore fiable ?",
+  scan1:"Voici les 21 fiches de la salle. Je les relis une par une.",
+  scan2:"Trois ne sont pas exposées, il en reste 18. Place aux trois contrôles.",
+  ck1_ok:"Chaque réussite exposée a une année et une source. Conforme.", ck1_flag:"Chaque réussite a une année et une source ? Non. Signalé.",
+  ck2_ok:"Aucune réussite inventoriée deux fois. Conforme.", ck2_flag:"Aucune réussite en double ? Non. Signalé.",
+  ck3_ok:"Années et statuts cohérents. Conforme.", ck3_flag:"Années et statuts cohérents ? Non. Signalé.",
+  spot1:"Une réussite apparaît deux fois, sous deux titres presque identiques. Saurez-vous la trouver ?",
+  spot_look:"Bonne intuition, mais non : titre proche, mais autre année et autre source. Ce sont deux réussites.",
+  spot_cx:"L'une des deux n'est pas exposée, elle n'est pas comptée. Cherchez parmi les exposées.",
+  spot_no:"Ces deux fiches décrivent des réussites différentes. Comparez les titres et les années.",
+  spot_hint:"Un indice : j'éclaire la colonne des titres.",
+  spot_win:"Bien vu. Même réussite, même année, même source.",
+  spot_show:"Les voici : même réussite, même année, même source.",
+  evid:"Voyons les preuves, constat par constat.",
+  f_dup:"Premier constat : le vaccin à ARN messager est inventorié deux fois. Même année, même source.",
+  f_dup2:"Les autres vaccins ont des titres proches, mais d'autres années. Je les ai écartés.",
+  f_year:"Deuxième constat : la greffe de cornée imprimée est datée de 2051. Le musée s'arrête en 2046.",
+  f_reserve:"Troisième constat, l'inverse : le cœur artificiel est en réserve, mais il a une vitrine et une date d'exposition.",
+  f_reserve2:"S'il est bien en salle, l'application cache une réussite aux visiteurs.",
+  f_missing:"Dernier constat : l'implant cochléaire n'a ni année ni source. Mais il a une vitrine. Souvenir incomplet, ou erreur ?",
+  impact:"Les erreurs vont dans les deux sens. Selon vos décisions, le vrai chiffre est entre 15 et 19.",
+  decide:"Je ne modifie jamais un chiffre seule. À vous de décider, un constat à la fois.",
+  r_confirmed:"Noté. Le chiffre est recalculé.",
+  r_rejected:"Compris. Votre raison est consignée.",
+  r_needs_info:"D'accord. Ce constat reste ouvert.",
+  close_ok:"Dossier clos. Le nouveau chiffre est affiché, l'ancien reste dans le registre.",
+  close_hold:"Le dossier reste en suspens tant qu'il manque des informations.",
+  clean1:"Rien à signaler. Les 18 fiches exposées sont complètes, uniques et cohérentes.",
+  clean2:"Le chiffre 18 est vérifié. Vous pouvez vous y fier.",
+};
+
+/* ============ helpers ============ */
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let token = 0;
+class Cancel extends Error {}
+const live = t => { if (t !== token) throw new Cancel(); };
+const wait = (ms, t) => new Promise(r => setTimeout(r, reduce ? Math.min(ms, 50) : ms)).then(() => live(t));
+const now = () => new Date().toTimeString().slice(0,8);
+const goto = (el, block) => el && el.scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: block || 'start'});
+let voiceOn = true, sfxOn = true, mode = 'guided';
+
+/* ============ sound: click = reading, thud = decision, chime = verified ============ */
+let ac, master;
+function audioInit(){
+  if (ac){ if (ac.state === 'suspended') ac.resume(); return; }
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = sfxOn ? .6 : 0; master.connect(ac.destination); } catch(e){ ac = null; }
+}
+function noise(dur){ const b = ac.createBuffer(1, Math.max(1, ac.sampleRate*dur|0), ac.sampleRate), x = b.getChannelData(0); for (let i=0;i<x.length;i++) x[i] = Math.random()*2-1; const s = ac.createBufferSource(); s.buffer = b; return s; }
+function env(node, peak, dur, at){ const g = ac.createGain(), t = at ?? ac.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(peak,t+.005); g.gain.exponentialRampToValueAtTime(.0001,t+dur); node.connect(g); g.connect(master); return t; }
+const sfx = {
+  tick(){ if(!ac) return; const n = noise(.025), f = ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=3500; n.connect(f); env(f,.15,.025); n.start(); },
+  thud(){ if(!ac) return; const o = ac.createOscillator(), t = ac.currentTime; o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(45,t+.2); env(o,.4,.22); o.start(); o.stop(t+.3); },
+  chime(){ if(!ac) return; [660,990].forEach((fq,i) => { const o = ac.createOscillator(); o.frequency.value=fq; const t = env(o,.12,.9,ac.currentTime+i*.1); o.start(t); o.stop(t+1); }); },
+  buzz(){ if(!ac) return; const o = ac.createOscillator(); o.type='triangle'; o.frequency.value=140; env(o,.12,.2); o.start(); o.stop(ac.currentTime+.22); },
+};
+
+/* ============ Vera ============ */
+let voice = null;
+function pickVoice(){
+  const vs = speechSynthesis.getVoices().filter(v => /^fr/i.test(v.lang)); if (!vs.length) return;
+  const prefs = [/Google français/i,/Am[ée]lie/i,/Audrey/i,/Denise/i,/Vivienne/i,/Julie/i,/Marie/i,/Thomas/i];
+  for (const p of prefs){ const v = vs.find(v => p.test(v.name)); if (v){ voice = v; return; } }
+  voice = vs.find(v => /fr-FR/i.test(v.lang)) || vs[0];
+}
+if ('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+let lineId = 0, skipLine = null, audioEl = null;
+$('line').onclick = () => skipLine && skipLine();
+function stopVoice(){ if ('speechSynthesis' in window) speechSynthesis.cancel(); if (audioEl){ audioEl.pause(); audioEl = null; } }
+function tts(text, done){
+  if (!('speechSynthesis' in window)) return done();
+  speechSynthesis.cancel();
+  const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+  parts.forEach((p, k) => {
+    const u = new SpeechSynthesisUtterance(p.trim()); u.lang = 'fr-FR';
+    if (voice) u.voice = voice;
+    u.rate = 1.02;
+    if (k === parts.length - 1) u.onend = done;
+    u.onerror = done;
+    speechSynthesis.speak(u);
+  });
+}
+function say(key, t){
+  const text = VERA[key] || key, my = ++lineId;
+  return new Promise((resolve, reject) => {
+    const line = $('line'), dock = $('dockcard');
+    let i = 0, spoken = !voiceOn || mode === 'quick', typed = false, done = false;
+    dock.classList.add('talking');
+    const finish = () => {
+      if (done) return; done = true; clearInterval(iv); clearTimeout(safety);
+      if (my === lineId){ line.textContent = text; dock.classList.remove('talking'); skipLine = null; }
+      (t === token) ? resolve() : reject(new Cancel());
+    };
+    const heard = () => { spoken = true; if (typed) finish(); else dock.classList.remove('talking'); };
+    const iv = setInterval(() => {
+      if (t !== token || my !== lineId){ finish(); return; }
+      i += 1; line.innerHTML = esc(text.slice(0,i)) + '<span class="caret"></span>';
+      if (i >= text.length){ clearInterval(iv); typed = true; line.textContent = text; if (spoken) finish(); }
+    }, reduce ? 1 : 1000 / (spoken ? 55 : 17));
+    const safety = setTimeout(finish, text.length * 100 + 2500);
+    skipLine = () => { stopVoice(); finish(); };
+    if (!spoken){
+      stopVoice();
+      if (AUDIO_BASE && VERA[key]){
+        audioEl = new Audio(AUDIO_BASE + key + '.mp3');
+        audioEl.onended = heard; audioEl.onerror = () => tts(text, heard);
+        audioEl.play().catch(() => tts(text, heard));
+      } else tts(text, heard);
+    }
+  });
+}
+const sayFree = key => say(key, token).catch(() => {});
+async function lines(keys, t){ for (const k of keys){ await say(k, t); await wait(320, t); } }
+function ask(label, t){
+  const ctl = $('vctl');
+  return new Promise((resolve, reject) => {
+    ctl.innerHTML = '';
+    const chk = setInterval(() => { if (t !== token){ clearInterval(chk); reject(new Cancel()); } }, 300);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.innerHTML = esc(label) + ic('arrow');
+    b.onclick = () => { ctl.innerHTML = ''; sfx.tick(); clearInterval(chk); t === token ? resolve() : reject(new Cancel()); };
+    ctl.appendChild(b); b.focus({preventScroll:true});
+  });
+}
+
+/* ============ state ============ */
+const STEPS = [
+  {name:'Le chiffre', sec:'s-app'}, {name:'Sa provenance', sec:'s-prov'}, {name:"L'inventaire", sec:'s-data'},
+  {name:'Les preuves', sec:'s-find'}, {name:"L'impact", sec:'s-impact'}, {name:'Votre décision', sec:'s-find'}, {name:'Dossier clos', sec:'s-hist'},
+];
+const SECS = ['s-app','s-prov','s-data','s-find','s-impact','s-hist'];
+let S;
+function fresh(ds){ const records = dataset(ds); return {ds, records, findings:detect(records), events:[], ev:0, step:0, started:false, graph:4, read:0, checks:0, shown:0, impact:false, open:false, closed:false, filter:null}; }
+function compute(){
+  const eff = f => f.review.status === 'confirmed';
+  const ex = new Set(S.findings.filter(f => f.effect === 'exclude' && eff(f)).map(f => f.target));
+  const inc = new Set(S.findings.filter(f => f.effect === 'include' && eff(f)).map(f => f.target));
+  const counted = S.records.filter(r => (counts(r) && !ex.has(r.id)) || inc.has(r.id)).length;
+  const st = S.findings.map(f => f.review.status);
+  const status = st.includes('pending') ? 'needs_attention' : st.includes('needs_info') ? 'inconclusive' : 'verified_by_checks';
+  return {counted, current:counted, status, ex, inc};
+}
+function addEvent(type, msg){ S.ev++; S.events.push({id:'EV-'+String(S.ev).padStart(3,'0'), at:now(), type, msg}); renderLog(); }
+const ruleSummary = () => { const k = new Set(S.findings.map(f => f.rule)).size; return `3 contrôles effectués : ${3-k} conforme${3-k>1?'s':''}, ${k} signalé${k>1?'s':''}`; };
+
+/* ============ focus + steps ============ */
+function setStep(n){
+  S.step = n; renderSteps(); applyFocus();
+  $('stepLabel').textContent = mode === 'quick' ? '· vue rapide' : `· étape ${n+1} sur ${STEPS.length}`;
+}
+function applyFocus(){
+  $('main').classList.toggle('focus', mode === 'guided' && S.step < 6);
+  const reached = new Set(STEPS.slice(0, S.step + 1).map(s => s.sec)), active = STEPS[S.step].sec;
+  SECS.forEach(id => { const el = $(id); el.classList.remove('future','past','active'); el.classList.add(id === active ? 'active' : reached.has(id) ? 'past' : 'future'); });
+}
+function renderSteps(){
+  $('steps').innerHTML = '<li class="head">Vérification INV-001</li>' + STEPS.map((s,i) => {
+    const cls = mode === 'quick' ? 'done' : i < S.step ? 'done' : i === S.step ? 'now' : '';
+    const mark = cls === 'done' && mode === 'guided' ? ic('check', 14) : i + 1;
+    return `<li class="${cls}"><button type="button" data-i="${i}" ${cls ? '' : 'disabled'} ${i === S.step && mode === 'guided' ? 'aria-current="step"' : ''}><span class="num">${mark}</span><span>${s.name}</span></button></li>`;
+  }).join('');
+  $('steps').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => goto($(STEPS[+b.dataset.i].sec)));
+}
+
+/* ============ renderers ============ */
+function setOdo(v){
+  const el = $('odo'), s = String(v);
+  if (el.children.length !== s.length) el.innerHTML = s.split('').map(() => '<span class="col">' + [...Array(10).keys()].map(x => '<span>'+x+'</span>').join('') + '</span>').join('');
+  [...el.children].forEach((c,i) => c.style.transform = 'translateY(-' + s[i] + 'em)');
+  el.setAttribute('aria-label', v + ' réussites exposées');
+}
+function renderApp(scanning){
+  const c = compute();
+  setOdo(c.current);
+  const set = (s, icon, title, sub) => { $('seal').dataset.s = s; $('sealIcon').innerHTML = ic(icon); $('sealTitle').textContent = title; $('sealSub').textContent = sub; };
+  const open = S.findings.filter(f => f.review.status === 'pending').length;
+  if (scanning) set('scanning', 'loader', 'Vérification en cours', "PROOF relit les 21 fiches de l'inventaire");
+  else if (S.checks < 3) set('none', 'help', 'Provenance non vérifiée', "Vérifier d'où vient ce chiffre");
+  else if (c.status === 'needs_attention') set('needs_attention', 'alert', `${open} point${open>1?'s':''} à vérifier`, 'Voir les preuves');
+  else if (c.status === 'inconclusive') set('inconclusive', 'clock', 'En suspens', 'Des informations manquent');
+  else set('verified_by_checks', 'shield', 'Provenance vérifiée', S.findings.length ? `3 contrôles · ${S.findings.length} constats revus` : '3 contrôles · aucun constat');
+  const was = $('was');
+  if (c.current !== ORIGINAL){ was.hidden = false; was.innerHTML = `Affiché avant : <s>${ORIGINAL}</s> · corrigé après revue`; } else was.hidden = true;
+}
+function renderGraph(){
+  const c = compute(), g = S.graph, on = k => g >= k ? ' on' : '';
+  const nodes = [
+    {k:1, x:16, y:100, w:150, h:56, l:'Source', v:'Inventaire · 21 fiches', act:'all'},
+    {k:2, x:226, y:34, w:170, h:56, l:'Exposées', v:`statut exposée · ${c.counted}`, act:'counted'},
+    {k:2, x:226, y:176, w:170, h:56, l:'Non exposées', v:`réserve, retirées · ${21 - c.counted}`, act:'excluded'},
+    {k:3, x:446, y:100, w:130, h:56, l:'Règle', v:'compter les exposées'},
+    {k:4, x:612, y:78, w:132, h:100, l:'Réussites exposées', v:String(c.current), result:true, act:'app'},
+  ];
+  const edges = [[2,'M166 128 C196 128,196 62,226 62',''],[2,'M166 128 C196 128,196 204,226 204',' cut'],[3,'M396 62 C421 62,421 128,446 128',''],[4,'M576 128 L612 128','']];
+  let h = edges.map(([k,p,cl]) => `<path class="edge${cl}${on(k)}" d="${p}"/>`).join('');
+  const shown = S.findings.slice(0, S.shown);
+  shown.forEach((f,i) => { const cx = 232 + i*42 + 20; h += f.effect === 'include' ? `<path class="edge fe on" d="M${cx} 142 L${cx} 176"/>` : `<path class="edge fe on" d="M${cx} 90 L${cx} 120"/>`; });
+  h += nodes.map(n => {
+    const a = n.act ? ` data-act="${n.act}" tabindex="0" role="button" aria-label="${n.l}"` : '';
+    const sel = n.act && S.filter === n.act ? ' sel' : '';
+    return n.result
+      ? `<g class="node result${on(n.k)}"${a}><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10"/><text class="nl" x="${n.x+16}" y="${n.y+24}">${n.l}</text><text class="nv" x="${n.x+16}" y="${n.y+76}">${n.v}</text></g>`
+      : `<g class="node${on(n.k)}${sel}"${a}><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/><text class="nl" x="${n.x+12}" y="${n.y+22}">${n.l}</text><text class="nv" x="${n.x+12}" y="${n.y+42}">${n.v}</text></g>`;
+  }).join('');
+  shown.forEach((f,i) => { const bx = 232 + i*42; h += `<g class="bdg ${f.review.status}" data-act="F:${f.id}" tabindex="0" role="button" aria-label="Ouvrir ${f.id}"><rect x="${bx}" y="120" width="40" height="22" rx="6"/><text x="${bx+20}" y="135" text-anchor="middle">${f.id}</text></g>`; });
+  $('graph').innerHTML = h;
+}
+function graphAct(act){
+  if (!act) return;
+  sfx.tick();
+  if (act.startsWith('F:')){ const card = $('constat-' + act.slice(2)); if (card && !card.hidden) goto(card, 'center'); return; }
+  if (act === 'app'){ goto($('s-app')); return; }
+  S.filter = (act === 'all' || S.filter === act) ? null : act;
+  renderGraph(); renderRows(); goto($('s-data'));
+}
+$('graph').addEventListener('click', e => graphAct(e.target.closest('[data-act]')?.dataset.act));
+$('graph').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); graphAct(e.target.closest('[data-act]')?.dataset.act); } });
+$('clearfilter').onclick = () => { S.filter = null; renderGraph(); renderRows(); };
+
+function cellState(r, ck){
+  const f = S.findings.find(f => f.rule === ck.id && f.record_ids.includes(r.id));
+  if (!counts(r) && !f) return 'na';
+  if (!f) return 'ok';
+  return (f.review.status === 'pending' || f.review.status === 'needs_info') ? 'flag' : 'resolved';
+}
+function renderChecks(){
+  $('checks').innerHTML = CHECKS.map((ck,i) => {
+    const n = S.findings.filter(f => f.rule === ck.id).length, done = S.checks > i;
+    const cls = done ? (n ? 'done flag' : 'done ok') : '';
+    return `<li class="${cls}">${done ? ic(n ? 'alert' : 'check') : ic('dot')}<div><b>${ck.label}</b><code>${ck.dim} · ${ck.rule}</code></div><span class="res">${done ? (n ? `${n} signalé${n>1?'s':''}` : 'Conforme') : 'En attente'}</span></li>`;
+  }).join('');
+}
+function renderRows(){
+  const c = compute(), shown = S.findings.slice(0, S.shown);
+  const flagged = new Set(shown.flatMap(f => f.record_ids));
+  const cleared = new Set(shown.flatMap(f => f.cleared.map(r => r.id)));
+  const v = x => x ? esc(x) : '<span class="void">vide</span>';
+  const isCounted = r => (counts(r) && !c.ex.has(r.id)) || c.inc.has(r.id);
+  $('rows').innerHTML = S.records.map((r,i) => {
+    const hide = S.filter === 'counted' ? !isCounted(r) : S.filter === 'excluded' ? isCounted(r) : false;
+    const cls = [i < S.read ? 'read' : '', counts(r) ? '' : 'cx', flagged.has(r.id) ? 'flagged' : '', c.ex.has(r.id) ? 'excluded' : '', c.inc.has(r.id) ? 'included' : '', cleared.has(r.id) ? 'clear' : '', hide ? 'hide' : ''].join(' ');
+    const cells = CHECKS.map((ck,j) => `<td class="c"><i class="cell ${i < S.read && S.checks > j ? cellState(r, ck) : ''}"></i></td>`).join('');
+    return `<tr data-id="${r.id}" class="${cls}"><td class="id">${r.id}</td><td>${esc(r.f.titre)}</td><td>${v(r.f.annee)}</td><td>${v(r.f.source)}</td><td>${r.f.statut}</td><td>${r.f.vitrine || '<span style="color:var(--muted)">—</span>'}</td><td>${r.f.depuis ? day(r.f.depuis) : '<span style="color:var(--muted)">—</span>'}</td>${cells}</tr>`;
+  }).join('');
+  $('filterbar').hidden = !S.filter;
+  if (S.filter) $('filtertext').textContent = S.filter === 'counted' ? `Filtre : réussites exposées (${c.counted})` : `Filtre : fiches non exposées (${21 - c.counted})`;
+  const counted = S.records.slice(0, S.read).filter(counts).length;
+  $('readout').textContent = S.read < 21 ? `${S.read} / 21 fiches relues · ${counted} exposées` : `21 / 21 fiches relues · ${S.checks} / 3 contrôles`;
+}
+const LAB = {titre:'Titre',annee:'Année',source:'Source',statut:'Statut',vitrine:'Vitrine',depuis:'Exposée depuis'};
+const KEYS = ['titre','annee','source','statut','vitrine','depuis'];
+function evidence(f){
+  const recs = f.record_ids.map(id => S.records.find(r => r.id === id));
+  const show = (k,v) => v ? esc(k === 'depuis' ? day(v) : v) : '<span class="void">vide</span>';
+  if (recs.length === 2){
+    return `<table><thead><tr><th>Champ</th><th>${recs[0].id}</th><th></th><th>${recs[1].id}</th></tr></thead><tbody>` + KEYS.map(k => {
+      const same = k === 'titre' ? norm(recs[0].f.titre) === norm(recs[1].f.titre) : (recs[0].f[k] && recs[0].f[k] === recs[1].f[k] && f.hot.includes(k));
+      return `<tr><td class="k">${LAB[k]}</td><td class="${same?'hit':''}">${show(k,recs[0].f[k])}</td><td class="eq">${same ? '=' : ''}</td><td class="${same?'hit':''}">${show(k,recs[1].f[k])}</td></tr>`;
+    }).join('') + '</tbody></table><div class="evkey"><span><i style="background:var(--att-bg);box-shadow:inset 0 0 0 1px var(--att)"></i>identique (titre comparé sans les petits mots)</span></div>';
+  }
+  const r = recs[0];
+  return `<table><thead><tr><th>Champ</th><th>${r.id}</th></tr></thead><tbody>` + KEYS.map(k => `<tr><td class="k">${LAB[k]}</td><td class="${f.hot.includes(k) ? 'hit' : f.pro.includes(k) ? 'pro' : ''}">${show(k,r.f[k])}</td></tr>`).join('') + '</tbody></table>' +
+    `<div class="evkey"><span><i style="background:var(--att-bg);box-shadow:inset 0 0 0 1px var(--att)"></i>pose question</span>${f.pro.length ? '<span><i style="background:var(--pos-bg);box-shadow:inset 0 0 0 1px var(--pos)"></i>plaide pour la fiche</span>' : ''}</div>`;
+}
+const KIND = {missing_value:'Donnée manquante', duplicate:'Doublon', inconsistent:'Incohérence'};
+const DEC = {confirmed:'Confirmer', rejected:'Rejeter', needs_info:"Besoin d'infos"};
+const DONE = {confirmed:'Confirmé', rejected:'Rejeté', needs_info:"En attente d'infos", pending:'À revoir'};
+function buildFindings(){
+  const box = $('findings'); box.innerHTML = '';
+  if (S.checks === 3 && !S.findings.length){ box.innerHTML = '<p class="empty">Aucun constat. Les trois contrôles sont passés sur les 18 réussites exposées</p>'; return; }
+  if (!S.shown) box.innerHTML = '<p class="empty">Les constats apparaîtront ici, chacun avec ses preuves</p>';
+  S.findings.forEach((f,i) => {
+    const art = document.createElement('article'); art.className = 'fd'; art.id = 'constat-' + f.id; art.hidden = i >= S.shown;
+    const dir = f.impact < 0 ? `<span class="delta">−1 réussite</span> si confirmé` : `<span class="delta">+1 réussite</span> si confirmé · une réussite cachée aux visiteurs`;
+    art.innerHTML = `<div class="stub"><span>${f.id}</span></div><div class="fdmain">
+      <div class="fdh"><div><div class="kind">${KIND[f.type]} · ${f.rule}</div><h3>${f.title}</h3></div><span class="tag" data-st></span></div>
+      <div class="fdb"><div class="facts">
+        <div><div class="k">Constat</div><p>${esc(f.explanation)}</p></div>
+        <div><div class="k">Pourquoi c'est important</div><p>${esc(f.why)}</p></div>
+        <div><div class="k">À vérifier</div><p>${esc(f.action)}</p></div>
+        <div><div class="k">Impact</div><p>${dir}</p></div>
+      </div><div class="ev">${evidence(f)}</div></div>
+      ${f.cleared.length ? `<div class="cleared">${ic('check')}<span><b style="font-weight:500">${f.cleared.map(r => r.id).join(', ')} vérifiées et écartées.</b> Titres proches (${f.cleared.map(r => esc(r.f.titre) + ', ' + r.f.annee).join(' ; ')}), mais d'autres années et d'autres sources. Ce sont d'autres réussites.</span></div>` : ''}
+      <div class="rv" data-rv></div></div>`;
+    box.appendChild(art);
+    renderReview(f);
+  });
+}
+function showFinding(i){
+  const empty = $('findings').querySelector('.empty'); if (empty) empty.remove();
+  const card = $('constat-' + S.findings[i].id); card.hidden = false; card.classList.add('enter'); return card;
+}
+function markCurrent(){
+  const next = S.open ? S.findings.find(f => f.review.status === 'pending') : null;
+  document.querySelectorAll('.fd').forEach(el => el.classList.toggle('current', !!next && el.id === 'constat-' + next.id));
+  return next;
+}
+function renderReview(f){
+  const card = $('constat-' + f.id); if (!card) return;
+  const rv = card.querySelector('[data-rv]'), st = card.querySelector('[data-st]');
+  st.className = 'tag ' + f.review.status; st.textContent = DONE[f.review.status];
+  if (!S.open){ rv.className = 'rv locked'; rv.textContent = "La décision s'ouvre une fois toutes les preuves présentées"; return; }
+  rv.className = 'rv';
+  if (f.review.status !== 'pending' && !f.editing){
+    rv.innerHTML = `<div class="done-line">${esc(f.review.reviewer)} · ${DONE[f.review.status].toLowerCase()} <span>— ${esc(f.review.reason)}</span></div>
+      <div><button class="btn sec" type="button" data-edit>Changer la décision</button> <span class="meta" style="margin-left:8px">l'ancienne reste au registre</span></div>`;
+    rv.querySelector('[data-edit]').onclick = () => { f.editing = true; renderReview(f); };
+    return;
+  }
+  let pick = null;
+  rv.innerHTML = `<div class="k">Votre décision sur ${f.id}</div>
+    <div class="opts" role="group" aria-label="Décision pour ${f.id}">${Object.keys(DEC).map(k => `<button type="button" aria-pressed="false" data-d="${k}">${DEC[k]}</button>`).join('')}</div>
+    <div class="sugg" data-sugg></div>
+    <textarea rows="2" id="why-${f.id}" aria-label="Raison de la décision pour ${f.id}" placeholder="Pourquoi ? Une phrase suffit, elle restera au registre"></textarea>
+    <div class="err" data-err role="alert"></div>
+    <div><button class="btn" type="button" data-save>Signer la décision</button></div>`;
+  const ta = rv.querySelector('textarea'), err = rv.querySelector('[data-err]');
+  rv.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+    pick = b.dataset.d; sfx.tick();
+    rv.querySelectorAll('[data-d]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    const sg = rv.querySelector('[data-sugg]');
+    sg.innerHTML = f.sugg[pick].map(s => `<button type="button">${esc(s)}</button>`).join('');
+    sg.querySelectorAll('button').forEach(s => s.onclick = () => { ta.value = s.textContent; err.textContent = ''; sfx.tick(); });
+    err.textContent = '';
+  });
+  rv.querySelector('[data-save]').onclick = () => {
+    if (!pick){ err.textContent = 'Choisissez une décision'; sfx.buzz(); return; }
+    if (ta.value.trim().length < 4){ err.textContent = 'Ajoutez une raison : la personne suivante doit comprendre votre choix'; ta.focus(); sfx.buzz(); return; }
+    decide(f, pick, ta.value.trim());
+  };
+}
+function renderCases(){
+  const c = compute(), shown = S.findings.slice(0, S.shown), cells = [];
+  S.records.filter(counts).forEach(r => {
+    const f = shown.find(f => f.effect === 'exclude' && f.target === r.id);
+    cells.push(c.ex.has(r.id) ? 'out' : (S.impact && f && f.review.status !== 'rejected') ? 'maybe-out' : 'on');
+  });
+  shown.filter(f => f.effect === 'include').forEach(f => { if (c.inc.has(f.target)) cells.push('back'); else if (S.impact && f.review.status !== 'rejected') cells.push('maybe-in'); });
+  const order = {on:0, back:1, 'maybe-out':2, out:3, 'maybe-in':4};
+  cells.sort((a,b) => order[a] - order[b]);
+  while (cells.length < CASES) cells.push('empty');
+  const lbl = {on:'réussite exposée', back:'réussite réintégrée', 'maybe-out':'peut-être à retirer', out:'retirée après décision', 'maybe-in':'peut-être exposée', empty:'vitrine vide'};
+  $('cases').innerHTML = cells.slice(0, CASES).map(s => `<i class="case ${s}" title="${lbl[s]}"></i>`).join('');
+  const wf = $('wf');
+  if (!S.impact){
+    wf.innerHTML = (S.checks === 3 && !S.findings.length)
+      ? `<div class="wf"><span class="n to">${ORIGINAL}</span><span class="cap">aucun constat · le chiffre est confirmé</span></div>`
+      : "<p class=\"empty\">L'effet de chaque constat apparaîtra ici, vitrine par vitrine</p>";
+    return;
+  }
+  const lo = ORIGINAL - S.findings.filter(f => f.impact < 0).length, hi = ORIGINAL + S.findings.filter(f => f.impact > 0).length;
+  wf.innerHTML = `<div class="wf"><span class="n">${ORIGINAL}</span>${S.findings.map(f => `<span class="arrow">→</span><span class="step ${f.review.status}">${f.impact > 0 ? '+1' : '−1'} ${f.id}</span>`).join('')}<span class="arrow">→</span><span class="n to">${c.current}</span></div>
+    <div class="cap">Affiché ${ORIGINAL} · actuel ${c.current} · fourchette possible ${lo} à ${hi}</div>
+    ${S.findings.some(f => f.impact > 0) ? '<div class="risk">Une erreur peut aussi cacher une réussite exposée : les visiteurs ne la trouveront pas dans le parcours</div>' : ''}
+    <div class="legend cap"><span><i class="case mini on"></i>exposée</span><span><i class="case mini maybe-out"></i>peut-être à retirer</span><span><i class="case mini maybe-in"></i>peut-être exposée</span><span><i class="case mini out"></i>retirée</span><span><i class="case mini empty"></i>vide</span></div>`;
+}
+function renderLog(){
+  $('log').innerHTML = S.events.map(e => `<li data-t="${e.type}"><time>${e.at}</time><span class="nd"></span><div>${e.msg}<span class="ty">${e.id} · ${e.type}</span></div></li>`).join('');
+  $('logEmpty').hidden = S.events.length > 0;
+}
+function renderAll(){ renderApp(); renderGraph(); renderChecks(); renderRows(); renderCases(); renderLog(); }
+$('script').innerHTML = Object.entries(VERA).map(([k,v]) => `<li><code>${k}.mp3</code> · ${esc(v)}</li>`).join('');
+
+/* ============ decisions ============ */
+function nextPrompt(){
+  const next = markCurrent(); if (!next) return;
+  const i = S.findings.indexOf(next) + 1;
+  $('vctl').innerHTML = `<button class="btn" type="button" id="goNext">Constat ${i} sur ${S.findings.length}${ic('arrow')}</button>`;
+  $('goNext').onclick = () => { const card = $('constat-' + next.id); goto(card, 'center'); card.querySelector('[data-d]')?.focus({preventScroll:true}); };
+}
+function decide(f, status, reason){
+  const before = compute().current;
+  f.review = {status, reason, reviewer: $('reviewer').value.trim() || 'Relecteur'}; f.editing = false;
+  addEvent('finding_reviewed', `${f.id} ${DONE[status].toLowerCase()} par ${esc(f.review.reviewer)} : ${esc(reason)}`);
+  const c = compute();
+  if (c.current !== before) addEvent('result_recalculated', `Réussites exposées recalculées : ${before} → ${c.current}. Valeur d'origine ${ORIGINAL} conservée`);
+  renderReview(f); renderAll();
+  const card = $('constat-' + f.id); card.querySelectorAll('.inkstamp').forEach(x => x.remove());
+  const m = document.createElement('span'); m.className = 'inkstamp'; m.textContent = DONE[status]; card.appendChild(m);
+  sfx.thud();
+  const left = S.findings.filter(x => x.review.status === 'pending').length;
+  if (left){
+    if (mode === 'guided') sayFree('r_' + status);
+    nextPrompt();
+    const next = S.findings.find(x => x.review.status === 'pending');
+    setTimeout(() => goto($('constat-' + next.id), 'center'), 600);
+  } else if (!S.closed){ S.closed = true; markCurrent(); closeCase(); }
+}
+function bigStamp(text){
+  const bs = $('bigstamp'); bs.querySelector('span').textContent = text;
+  bs.classList.remove('on'); void bs.offsetWidth; bs.classList.add('on');
+  setTimeout(sfx.thud, reduce ? 0 : 200);
+}
+async function closeCase(){
+  const t = token;
+  await new Promise(r => setTimeout(r, 700));
+  if (t !== token) return;
+  const hold = compute().status === 'inconclusive';
+  setStep(6);
+  bigStamp(hold ? 'En suspens' : 'Dossier clos');
+  goto($('s-app'));
+  if (!hold) setTimeout(sfx.chime, 800);
+  $('vctl').innerHTML = '<button class="btn sec" type="button" id="seeLog">Voir le registre</button>';
+  $('seeLog').onclick = () => goto($('s-hist'));
+  if (mode === 'guided') sayFree(hold ? 'close_hold' : 'close_ok'); else $('line').textContent = VERA[hold ? 'close_hold' : 'close_ok'];
+}
+
+/* ============ spot it ============ */
+const gbox = $('gridbox');
+gbox.addEventListener('pointermove', e => { const r = gbox.getBoundingClientRect(); gbox.style.setProperty('--x', (e.clientX - r.left) + 'px'); gbox.style.setProperty('--y', (e.clientY - r.top) + 'px'); });
+$('lights').onclick = () => { $('loupe').classList.remove('on'); $('lights').hidden = true; };
+function spotIt(t, pair, lookalikes){
+  return new Promise((resolve, reject) => {
+    let sel = [], misses = 0, busy = false;
+    const tbody = $('rows'), ctl = $('vctl');
+    gbox.classList.add('picking'); document.body.classList.add('spotlight');
+    const showBtn = () => { ctl.innerHTML = '<button class="btn sec" type="button">Montrez-moi</button>'; ctl.firstChild.onclick = () => { sfx.tick(); end(false); }; };
+    const cleanup = () => { tbody.onclick = tbody.onkeydown = null; gbox.classList.remove('picking','hintref'); document.body.classList.remove('spotlight'); ctl.innerHTML = ''; [...tbody.rows].forEach(r => { r.removeAttribute('role'); r.removeAttribute('tabindex'); r.removeAttribute('aria-label'); r.classList.remove('sel'); }); };
+    const chk = setInterval(() => { if (t !== token){ clearInterval(chk); cleanup(); reject(new Cancel()); } }, 300);
+    const end = v => { clearInterval(chk); cleanup(); resolve(v); };
+    showBtn();
+    [...tbody.rows].forEach(r => { r.setAttribute('role','button'); r.tabIndex = 0; r.setAttribute('aria-label','Sélectionner ' + r.dataset.id); });
+    const pick = async tr => {
+      if (busy || !tr) return;
+      const id = tr.dataset.id;
+      if (sel.includes(id)){ sel = sel.filter(x => x !== id); tr.classList.remove('sel'); return; }
+      sel.push(id); tr.classList.add('sel'); sfx.tick();
+      if (sel.length < 2) return;
+      busy = true;
+      const s = new Set(sel);
+      if (s.has(pair[0]) && s.has(pair[1])){ end(true); return; }
+      misses++; sfx.buzz();
+      const rows = sel.map(x => tbody.querySelector(`[data-id="${x}"]`));
+      const key = sel.some(x => lookalikes.includes(x)) ? 'spot_look'
+        : rows.some(r => r.classList.contains('cx')) ? 'spot_cx' : misses >= 2 ? 'spot_hint' : 'spot_no';
+      try { await say(key, t); } catch(e){ return; }
+      if (misses >= 2) gbox.classList.add('hintref');
+      rows.forEach(r => r.classList.remove('sel')); sel = []; busy = false; showBtn();
+    };
+    tbody.onclick = e => pick(e.target.closest('tr'));
+    tbody.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); pick(e.target.closest('tr')); } };
+  });
+}
+
+/* ============ guided case ============ */
+async function guided(t){
+  S.started = true; S.graph = 0; renderGraph(); renderApp(true);
+  addEvent('investigation_started', 'Vérification de « Réussites exposées, salle Santé » lancée');
+  setStep(1); goto($('s-prov'));
+  await say('intro1', t);
+  for (let k = 1; k <= 4; k++){ S.graph = k; renderGraph(); sfx.tick(); await wait(360, t); }
+  await lines(['intro2','intro3'], t);
+  await ask("Relire l'inventaire", t);
+
+  setStep(2); goto($('s-data'));
+  await say('scan1', t);
+  const beam = $('beam'); beam.classList.add('on');
+  for (let i = 1; i <= 21; i++){
+    S.read = i; renderRows();
+    const tr = $('rows').rows[i-1]; beam.style.transition = 'transform .1s linear'; beam.style.transform = `translateY(${tr.offsetTop}px)`;
+    sfx.tick(); await wait(90, t);
+  }
+  beam.classList.remove('on');
+  await say('scan2', t);
+  for (let i = 1; i <= 3; i++){
+    S.checks = i; renderChecks(); renderRows();
+    const n = S.findings.filter(f => f.rule === CHECKS[i-1].id).length;
+    sfx.thud();
+    await say(`ck${i}_${n ? 'flag' : 'ok'}`, t);
+  }
+  addEvent('checks_completed', ruleSummary());
+  renderAll();
+
+  if (!S.findings.length){
+    buildFindings(); setStep(6); goto($('s-app'));
+    bigStamp('Vérifié'); setTimeout(sfx.chime, 800);
+    await lines(['clean1','clean2'], t);
+    return;
+  }
+  const dup = S.findings.find(f => f.type === 'duplicate');
+  if (dup){
+    goto(gbox, 'center');
+    if (!reduce){ $('loupe').classList.add('on'); $('lights').hidden = false; }
+    await say('spot1', t);
+    const found = await spotIt(t, dup.record_ids, dup.cleared.map(r => r.id));
+    $('loupe').classList.remove('on'); $('lights').hidden = true;
+    if (found) sfx.chime();
+    await say(found ? 'spot_win' : 'spot_show', t);
+  }
+  S.findings.forEach(f => addEvent('finding_created', `${KIND[f.type]} : ${esc(f.explanation)}`));
+  await ask('Voir les preuves', t);
+
+  setStep(3);
+  await say('evid', t);
+  for (let i = 0; i < S.findings.length; i++){
+    S.shown = i + 1;
+    const card = showFinding(i);
+    renderGraph(); renderRows(); sfx.tick();
+    goto(card, 'center');
+    await lines(S.findings[i].say, t);
+  }
+  await ask("Mesurer l'impact", t);
+
+  setStep(4); S.impact = true; renderAll(); goto($('s-impact'));
+  await say('impact', t);
+  await ask('Décider', t);
+
+  setStep(5); S.open = true; S.findings.forEach(renderReview);
+  const first = markCurrent(); goto($('constat-' + first.id), 'center');
+  await say('decide', t);
+  nextPrompt();
+}
+
+/* ============ quick view ============ */
+function quick(focusId){
+  S.started = true; S.graph = 4; S.read = 21; S.checks = 3; S.shown = S.findings.length; S.impact = S.findings.length > 0; S.open = true;
+  addEvent('investigation_started', 'Vérification de « Réussites exposées, salle Santé » lancée');
+  addEvent('checks_completed', ruleSummary());
+  S.findings.forEach(f => addEvent('finding_created', `${KIND[f.type]} : ${esc(f.explanation)}`));
+  buildFindings(); renderAll(); setStep(S.findings.length ? 5 : 6);
+  $('line').textContent = S.findings.length ? `${S.findings.length} constats à revoir. Je reste silencieuse en vue rapide ; l'enquête guidée me fait parler.` : 'Aucun constat. Le chiffre 18 est vérifié.';
+  if (S.findings.length) nextPrompt(); else $('vctl').innerHTML = '';
+  if (focusId){ const el = $('constat-' + focusId); if (el) setTimeout(() => goto(el, 'center'), 300); }
+}
+
+/* ============ controls ============ */
+function start(run, focusId){
+  token++; lineId++; stopVoice();
+  S = fresh($('ds').value);
+  $('loupe').classList.remove('on'); $('lights').hidden = true; $('beam').classList.remove('on'); document.body.classList.remove('spotlight');
+  buildFindings(); renderAll(); setStep(0);
+  if (mode === 'quick'){ quick(focusId); return; }
+  if (!run){
+    $('line').textContent = VERA.idle;
+    $('vctl').innerHTML = `<button class="btn" type="button" id="go">Commencer la vérification${ic('arrow')}</button>`;
+    $('go').onclick = () => { audioInit(); start(true); };
+    return;
+  }
+  $('vctl').innerHTML = '';
+  const t = token;
+  guided(t).catch(e => { if (!(e instanceof Cancel)) console.error(e); });
+}
+$('seal').onclick = () => { audioInit(); if (S.started){ const n = S.findings.find(f => f.review.status === 'pending'); goto(n && S.shown ? $('constat-' + n.id) : $('s-find'), 'center'); } else start(true); };
+$('replay').onclick = () => { audioInit(); start(mode === 'guided'); };
+$('ds').onchange = () => start(false);
+const setMode = m => { mode = m; $('mGuided').setAttribute('aria-pressed', m === 'guided'); $('mQuick').setAttribute('aria-pressed', m === 'quick'); start(false); };
+$('mGuided').onclick = () => setMode('guided');
+$('mQuick').onclick = () => setMode('quick');
+$('tVoice').onclick = function(){ voiceOn = !voiceOn; this.setAttribute('aria-pressed', voiceOn); this.innerHTML = ic(voiceOn ? 'vol' : 'mute') + (voiceOn ? 'Voix' : 'Voix coupée'); if (!voiceOn) stopVoice(); };
+$('tSfx').onclick = function(){ sfxOn = !sfxOn; this.setAttribute('aria-pressed', sfxOn); this.textContent = sfxOn ? 'Son' : 'Son coupé'; if (master) master.gain.value = sfxOn ? .6 : 0; };
+
+const deep = (location.hash.match(/^#constat-(F-\d{3})$/) || [])[1];
+if (deep){ mode = 'quick'; $('mGuided').setAttribute('aria-pressed', 'false'); $('mQuick').setAttribute('aria-pressed', 'true'); start(false, deep); }
+else start(false);
+})();
+</script>

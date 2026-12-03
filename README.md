@@ -3,6 +3,7 @@
 Verification layer for the Nuit de l'Info 2026 app (BGH "Data Detective" challenge).
 
 ## Start here
+0. [`docs/HANDOFF.md`](docs/HANDOFF.md): **full context, current state and next steps (read first)**
 1. [`docs/TEAM_PLAN.md`](docs/TEAM_PLAN.md): roles, folder ownership, Git rules, night schedule
 2. [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md): the JSON contract between frontend and backend
 3. [`TASKS.md`](TASKS.md): who is doing what right now
@@ -32,4 +33,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt   # or: uv ven
 - Deploy env vars: see `backend/.env.example`. Start command: `gunicorn config.wsgi`.
 
 ### Frontend
-_(B fills this in.)_
+- `frontend/prototype/index.html`: the PROOF Nocturne experience, a single file. Open it in a browser, or serve the folder:
+  `python3 -m http.server -d frontend/prototype 5173`, then open http://localhost:5173
+- Vera's voice: `frontend/prototype/voix/*.mp3`. To regenerate them, put `ELEVENLABS_API_KEY` in `.env` and run
+  `python3 tools/make_voice.py frontend/prototype/index.html frontend/prototype/voix`
