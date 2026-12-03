@@ -9,5 +9,40 @@
       "investigation_id": "INV-001",
       "checked_at": "2026-12-03T17:06:33Z"
     }
+  },
+  {
+    "key": "salle_technologie_fiches",
+    "label": "Nombre de fiches · Salle 2 — Technologie et intelligence artificielle",
+    "value": 19,
+    "unit": "fiches",
+    "verification": null
+  },
+  {
+    "key": "salle_environnement_fiches",
+    "label": "Nombre de fiches · Salle 3 — Environnement et climat",
+    "value": 17,
+    "unit": "fiches",
+    "verification": null
+  },
+  {
+    "key": "salle_espace_fiches",
+    "label": "Nombre de fiches · Salle 4 — Espace et exploration",
+    "value": 18,
+    "unit": "fiches",
+    "verification": null
+  },
+  {
+    "key": "salle_societe_fiches",
+    "label": "Nombre de fiches · Salle 5 — Société et éducation",
+    "value": 16,
+    "unit": "fiches",
+    "verification": null
+  },
+  {
+    "key": "salle_energie_fiches",
+    "label": "Nombre de fiches · Salle 6 — Énergie et vie du futur",
+    "value": 17,
+    "unit": "fiches",
+    "verification": null
   }
 ]

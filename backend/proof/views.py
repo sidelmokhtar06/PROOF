@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from detective import REVIEW_STATUSES, investigate
 
 from .models import Investigation, iso
-from .subject import COUNTING_RULE, RESULTS, RULES, get_records, scenario_list
+from .subject import COUNTING_RULE, RESULT_KEY, RESULTS, RULES, get_records, scenario_list
 
 
 def error(code, message, status):
@@ -21,12 +21,12 @@ def not_found(what):
 @api_view(["GET"])
 def results(request):
     out = []
-    try:
-        records, default = get_records()  # what the app shows today; replayed scenarios don't change it
-    except (OSError, ValueError) as e:
-        return error("cannot_check", f"The national app's data could not be read: {e}", 422)
     for key, result in RESULTS.items():
-        latest = (Investigation.objects.filter(result_key=key, scenario=default)
+        try:
+            records, default = get_records(key)  # what the app shows today; replays don't change it
+        except (OSError, ValueError) as e:
+            return error("cannot_check", f"The national app's data could not be read: {e}", 422)
+        latest =(Investigation.objects.filter(result_key=key, scenario=default)
                   .order_by("-created_at", "-id").first())
         if latest:
             inv = latest.run()
@@ -42,8 +42,12 @@ def results(request):
 
 @api_view(["GET"])
 def scenarios(request):
-    """The data cases that can be replayed (clean, duplicate, missing value, inconsistency, all)."""
-    return Response(scenario_list())
+    """The data cases that can be replayed (clean, duplicate, missing value, inconsistency, all).
+    `?result_key=` picks the salle (default Salle 1); the other salles only have their real data."""
+    key = request.query_params.get("result_key", RESULT_KEY)
+    if key not in RESULTS:
+        return error("invalid_input", f"Unknown result_key. Expected one of: {', '.join(RESULTS)}.", 400)
+    return Response(scenario_list(key))
 
 
 @api_view(["GET", "POST"])
@@ -64,10 +68,10 @@ def investigations(request):
     if key not in RESULTS:
         return error("invalid_input", f"Unknown result_key. Expected one of: {', '.join(RESULTS)}.", 400)
     try:
-        records, scenario = get_records(request.data.get("scenario"))
+        records, scenario = get_records(key, request.data.get("scenario"))
     except KeyError:
-        names = ", ".join(s["key"] for s in scenario_list())
-        return error("invalid_input", f"Unknown scenario. Expected one of: {names}.", 400)
+        names = ", ".join(s["key"] for s in scenario_list(key))
+        return error("invalid_input", f"Unknown scenario for this result. Expected one of: {names}.", 400)
     except (OSError, ValueError) as e:
         return error("cannot_check", f"The national app's data could not be read: {e}", 422)
     if not records:

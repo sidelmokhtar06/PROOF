@@ -1,14 +1,15 @@
 """THE ADAPTER: the only subject-specific file.
 
-Subject: "Musée du Futur 2046" (national app). Result checked: the number of fiches the app shows
-for Salle 1 — Médecine et santé humaine ("Nombre de fiches : 17" on the passport seal).
+Subject: "Musée du Futur 2046" (national app). Results checked: the number of fiches of each of the
+six salles, as printed on its passport seal ("Sceau du Vivant · Nombre de fiches : 17" for Salle 1).
 The rules are the museum's own editorial rules ("Mode de lecture" of its content document).
 
-1. get_records(): the source records as [{"id", "fields"}]
-   - default: the real fiches in proof/data/musee_fiches.json, with a scenario applied (to replay a data problem);
+1. get_records(result_key, scenario): the source records as [{"id", "fields"}]
+   - default: the real fiches in proof/data/musee_fiches.json. Salle 1 also has replayable scenarios
+     (proof/data/salle_sante.json) that plant data problems; the other salles have their real data only;
    - live: set PROOF_SOURCE_URL to an endpoint of the national app returning the same shape.
-2. RESULTS: the number the main app shows, and how it is computed.
-3. RULES: the checks, worded for the visitor.
+2. RESULTS: one per salle, the number the main app shows and how it is computed.
+3. RULES: the checks, worded for the visitor. Same rules for every salle.
 """
 import copy
 import json
@@ -22,35 +23,66 @@ from pathlib import Path
 from detective import Consistency, RequiredField, ResultDef, UniqueKey
 
 HERE = Path(__file__).parent / "data"
-FICHES = json.loads((HERE / "musee_fiches.json").read_text(encoding="utf-8"))["fiches"]
+MUSEE = json.loads((HERE / "musee_fiches.json").read_text(encoding="utf-8"))
+FICHES = MUSEE["fiches"]
+SALLES = MUSEE["salles"]  # museum order, with the seal and the number of fiches it declares
 DATA = json.loads((HERE / "salle_sante.json").read_text(encoding="utf-8"))
-SALLE = DATA["salle"]
+SALLE = DATA["salle"]     # the salle with replayable scenarios (Salle 1)
 SCENARIOS = DATA["scenarios"]
 DEFAULT_SCENARIO = DATA["default_scenario"]
 PLANTED = {r["id"]: r for r in DATA["planted"]}
-BASE = [r for r in FICHES if r["fields"]["salle"] == SALLE]
 PERIOD = (2006, 2046)  # the museum covers 2006 to 2046
 LIVE = "live"          # scenario name used when records come from PROOF_SOURCE_URL
+REAL = "propre"        # the scenario that changes nothing: the real fiches
+
+# One result per salle. Salle 1 keeps its original key (API contract).
+RESULT_KEY = "salle_sante_fiches"
+_KEYS = {1: RESULT_KEY, 2: "salle_technologie_fiches", 3: "salle_environnement_fiches",
+         4: "salle_espace_fiches", 5: "salle_societe_fiches", 6: "salle_energie_fiches"}
+SALLE_OF = {_KEYS[s["numero"]]: s for s in SALLES}
 
 
-def get_records(scenario=None):
-    """Return (records, scenario_name). Raises KeyError for an unknown scenario."""
+def salle_records(nom):
+    return [r for r in FICHES if r["fields"]["salle"] == nom]
+
+
+def has_scenarios(result_key):
+    return SALLE_OF[result_key]["nom"] == SALLE
+
+
+def default_scenario(result_key):
+    return DEFAULT_SCENARIO if has_scenarios(result_key) else REAL
+
+
+def get_records(result_key=RESULT_KEY, scenario=None):
+    """Return (records, scenario_name). Raises KeyError for an unknown scenario, or for a replay
+    asked on a salle that has none (only Salle 1 has replayable scenarios)."""
+    nom = SALLE_OF[result_key]["nom"]
     url = os.environ.get("PROOF_SOURCE_URL")
     if url and scenario in (None, LIVE):
         with urllib.request.urlopen(url, timeout=10) as res:
             records = json.load(res)
-        return [r for r in records if r["fields"].get("salle", SALLE) == SALLE], LIVE
-    name = scenario or DEFAULT_SCENARIO
+        # A record without a salle field belongs to Salle 1, as before the other salles were added.
+        return [r for r in records if r["fields"].get("salle", SALLE) == nom], LIVE
+    name = scenario or default_scenario(result_key)
+    if name != REAL and not has_scenarios(result_key):
+        raise KeyError(name)
     s = SCENARIOS[name]
-    records = copy.deepcopy(BASE + [PLANTED[i] for i in s["add"]])
+    records = copy.deepcopy(salle_records(nom) + [PLANTED[i] for i in s["add"]])
     for r in records:
         r["fields"].update(copy.deepcopy(s["patch"].get(r["id"], {})))
     return records, name
 
 
-def scenario_list():
-    out = [{"key": k, "label": s["label"], "description": s["description"], "default": k == DEFAULT_SCENARIO}
-           for k, s in SCENARIOS.items()]
+def scenario_list(result_key=RESULT_KEY):
+    if has_scenarios(result_key):
+        out = [{"key": k, "label": s["label"], "description": s["description"], "default": k == DEFAULT_SCENARIO}
+               for k, s in SCENARIOS.items()]
+    else:
+        s = SALLE_OF[result_key]
+        out = [{"key": REAL, "label": SCENARIOS[REAL]["label"], "default": True,
+                "description": f"Les {s['nombre_fiches']} fiches telles que le musée les publie. "
+                               f"PROOF ne doit rien signaler."}]
     if os.environ.get("PROOF_SOURCE_URL"):
         out.insert(0, {"key": LIVE, "label": "Données de l'application", "default": True,
                        "description": "Les fiches telles que l'application nationale les affiche."})
@@ -87,13 +119,15 @@ def year_key(date):
     return tuple(years(date))
 
 
-# Words that appear in at most two titles of the salle: sharing one makes two fiches look alike.
-_WORDS = Counter(w for r in BASE for w in set(norm_title(r["fields"]["titre"]).split()))
-RARE = {w for w, n in _WORDS.items() if n <= 2 and len(w) >= 4}
+def rare_words(records):
+    """Words that appear in at most two titles of the salle: sharing one makes two fiches look alike."""
+    words = Counter(w for r in records for w in set(norm_title(r["fields"]["titre"]).split()))
+    return {w for w, n in words.items() if n <= 2 and len(w) >= 4}
 
 
-def look_alike(a, b):
-    return bool(set(norm_title(a.get("titre")).split()) & set(norm_title(b.get("titre")).split()) & RARE)
+def look_alike_in(rare):
+    return lambda a, b: bool(set(norm_title(a.get("titre")).split())
+                             & set(norm_title(b.get("titre")).split()) & rare)
 
 
 def in_museum_period(f):
@@ -123,29 +157,32 @@ def name(r):
     return f"{r['id']} « {r['fields'].get('titre') or 'sans titre'} »"
 
 
-# ---- result --------------------------------------------------------------------------------
-RESULT_KEY = "salle_sante_fiches"
-
+# ---- results: one per salle -----------------------------------------------------------------
 RESULTS = {
-    RESULT_KEY: ResultDef(
-        key=RESULT_KEY,
-        label=f"Nombre de fiches · Salle 1 — {SALLE}",
+    key: ResultDef(
+        key=key,
+        label=f"Nombre de fiches · Salle {s['numero']} — {s['nom']}",
         unit="fiches",
-        source_name="fiches de la Salle 1 (src/data/exhibitions/)",
+        source_name=f"fiches de la Salle {s['numero']} (src/data/exhibitions/)",
         counts_record=lambda r: True,
         compute=len,
         formula=lambda counted, v: f"{v} fiches comptées (corrections confirmées appliquées)",
-    ),
+    )
+    for key, s in SALLE_OF.items()
 }
 
 COUNTING_RULE = {
-    RESULT_KEY: "On compte les fiches publiées dans la Salle 1. Chaque fiche porte une date, "
-                "un des cinq niveaux de certitude du musée et, pour un fait historique vérifié, ses sources.",
+    key: f"On compte les fiches publiées dans la Salle {s['numero']}. Chaque fiche porte une date, "
+         "un des cinq niveaux de certitude du musée et, pour un fait historique vérifié, ses sources."
+    for key, s in SALLE_OF.items()
 }
 
-# ---- rules ---------------------------------------------------------------------------------
-RULES = {
-    RESULT_KEY: [
+
+# ---- rules: the same five for every salle ---------------------------------------------------
+def make_rules(records):
+    """The museum's rules. `records` (the salle's real fiches) only tunes the look-alike test."""
+    look_alike = look_alike_in(rare_words(records))
+    return [
         RequiredField(
             "titre", "date", "niveau", id="CHK-FICHE-COMPLETE",
             label="Chaque fiche a un titre, une date et un niveau de certitude",
@@ -229,5 +266,7 @@ RULES = {
                 "needs_info": ["Demander les sources à l'équipe éditoriale."],
             },
         ),
-    ],
-}
+    ]
+
+
+RULES = {key: make_rules(salle_records(s["nom"])) for key, s in SALLE_OF.items()}

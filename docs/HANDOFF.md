@@ -1,8 +1,8 @@
 # PROOF: handoff
 
-Everything a new person or AI assistant needs to continue the project without the earlier chat history. Read this first, then [`TEAM_PLAN.md`](TEAM_PLAN.md) and [`API_CONTRACT.md`](API_CONTRACT.md).
+Everything a new person or AI assistant needs to continue the project without the earlier chat history. Read this first, then [`DATA_AUDIT.md`](DATA_AUDIT.md) (the data, checked against the organisers' PDF), [`TEAM_PLAN.md`](TEAM_PLAN.md) and [`API_CONTRACT.md`](API_CONTRACT.md).
 
-Last updated: 3 Dec 2026, before the event.
+Last updated: 3 Dec 2026, evening (data audit, replay framing).
 
 ## 1. The project in one paragraph
 
@@ -22,12 +22,12 @@ The tagline is "Chaque chiffre a une histoire". The overall result says "needs a
 | Path | What |
 |---|---|
 | `backend/detective/engine.py` | Generic engine (plain Python). Rules: `RequiredField` (optional `when` condition), `UniqueKey`, `Consistency`. Recalculates the value from the records instead of adding up deltas, and supports `exclude` and `include` effects. Any rule can be flag-only (`adjusts_count=False`, impact 0). |
-| `backend/proof/subject.py` | **The adapter**, the only subject-specific file: the museum result "Nombre de fiches · Salle 1 — Médecine et santé humaine" (`salle_sante_fiches`) and its 5 rules (the museum's own editorial rules), worded in French. Records are the real fiches with a scenario applied, or live from the national app if `PROOF_SOURCE_URL` is set (it must return `[{id, fields}]`). |
-| `backend/proof/data/musee_fiches.json` | **The national app's 104 real fiches** (6 salles), extracted from the organisers' PDF "Musée du Futur 2046 — Contenus par catégorie" (3 Dec 2026), itself taken from the app's `src/data/exhibitions/`. |
+| `backend/proof/subject.py` | **The adapter**, the only subject-specific file: one result per salle, "Nombre de fiches · Salle N — …" (`salle_sante_fiches` for Salle 1, then `salle_technologie_fiches`, `salle_environnement_fiches`, `salle_espace_fiches`, `salle_societe_fiches`, `salle_energie_fiches`), and the same 5 rules for each (the museum's own editorial rules), worded in French. Records are the real fiches; Salle 1 can also have a replay scenario applied (the other salles: real data only, `propre`). Or live from the national app if `PROOF_SOURCE_URL` is set (it must return `[{id, fields}]`). |
+| `backend/proof/data/musee_fiches.json` | **The national app's 104 real fiches** (6 salles), extracted from the organisers' PDF "Musée du Futur 2046 — Contenus par catégorie" (3 Dec 2026), itself taken from the app's `src/data/exhibitions/`. Also `salles`: the 6 salles with their seal and the number of fiches it declares. Checked field by field against the PDF (`docs/DATA_AUDIT.md`). |
 | `backend/proof/data/salle_sante.json` | 5 replayable scenarios on the 17 Salle 1 fiches (`propre`, `doublon`, `donnee_manquante`, `incoherence`, `complet`) and the 3 planted fiches M-18…M-20. The page embeds the same data (`BASE`, `PLANTED`, `DEMO_PATCH`) and the same 5 rules: keep them in sync. |
 | `backend/proof/views.py`, `models.py` | Investigation, review, history and results endpoints. Tested against `contracts/mock/`. |
 | `contracts/mock/*.json` | API shapes, the source of truth. Real museum responses (v1); see `docs/API_CONTRACT.md`. |
-| `frontend/prototype/index.html` | **The chosen experience: "PROOF Nocturne"**, a single self-contained HTML file. It has its own JS copy of the engine and the museum data. Open it in a browser and it works offline, except for the Google fonts. |
+| `frontend/prototype/index.html` | **The chosen experience: "PROOF Nocturne"**, a single self-contained HTML file. It has its own JS copy of the engine and the museum data (all 104 fiches; a backend test keeps them in sync). Open it in a browser and it works offline, except for the Google fonts. |
 | `frontend/prototype/voix/*.mp3` | Vera's 27 voice lines (ElevenLabs). |
 | `frontend/prototype/archive/` | Two earlier versions **the user rejected** (see §5). For reference only; don't build on their look. |
 | `tools/make_voice.py` | Regenerates the voice files from the page's `VERA` object. |
@@ -40,9 +40,9 @@ The hosted previews (claude.ai, private to the owner) are copies of the files ab
 
 ## 3. The demo case: the museum data
 
-**Since 3 Dec evening the backend and the page use the national app's real content** (`musee_fiches.json`). Page dataset `demo` = scenario `complet` (the app shows 20), `clean` = the 17 real fiches. Both give the same findings, IDs and wording.
+**Since 3 Dec evening the backend and the page use the national app's real content** (`musee_fiches.json`). Page dataset `demo` = scenario `complet` (replay: the salle counts 20), `clean` = the 17 real fiches. Both give the same findings, IDs and wording.
 
-**Result checked:** "Salle 1 — Médecine et santé humaine · Nombre de fiches : **17**". The app shows this on the salle's passport seal.
+**Result checked:** "Salle 1 — Médecine et santé humaine · Nombre de fiches : **17**". Printed in the official content ("Sceau du Vivant · Nombre de fiches : 17"). Our JSON matches the PDF exactly on all 104 fiches, and all 6 seal counts are right (see `DATA_AUDIT.md`).
 - **Rule:** count the fiches of the salle.
 - **Record fields:** `salle, periode, titre, date, niveau, format, sources[]`. `periode` is the salle section (2006–2016, 2016–2026, 2026–2036, 2036–2046); `date` is as displayed and can hold several dates ("2005 · 2 décembre 2020"); `niveau` is one of the museum's 5 certainty levels.
 - **Data:** the 17 real fiches M-01…M-17. Run on all 104 real fiches, the rules find **nothing** (tested). That is the proof PROOF doesn't invent problems.
@@ -61,7 +61,7 @@ The flag-only rules catch a fiche that promises more than it proves: the count i
 
 ### Planted anomalies (scenario `complet`, the default)
 
-Every planted fiche inflates the number, so **the app shows 20 and the truth is 17**.
+The real data has no anomalies, so the demo is a **replay**: the salle counts 20 while the museum's seal says 17. The page says so ("Le musée publie 17 fiches. Dans ce rejeu, la salle en compte 20."). Never present the 20 as a number the app really shows. Each planted error breaks one of the museum's written rules (table in `DATA_AUDIT.md` §4).
 
 | Records | Finding | Impact |
 |---|---|---|
@@ -100,7 +100,7 @@ An interactive film in six chapters. Only one scene is on screen at a time.
 
 | Chapter | What happens |
 |---|---|
-| **I. Ouverture** | The archive drawer in 3D (three.js), one drawer per museum salle: "Le passeport annonce 20 fiches. D'où vient ce chiffre ?" ARIA hands over to Vera (text only). "Ouvrir l'enquête" (↵) slides the Médecine drawer out and dips into the cards → chapter II; "Aller au verdict" (2) is the fast demo path. |
+| **I. Ouverture** | The archive drawer in 3D (three.js), one drawer per museum salle: "Le musée publie 17 fiches. Dans ce rejeu, la salle en compte 20. Lequel croire ?" (real data: "…en compte 17. Le chiffre tient-il ?"; the 17 is `SEAL` in the page). ARIA hands over to Vera (text only). "Ouvrir l'enquête" (↵) slides the Médecine drawer out and dips into the cards → chapter II; "Aller au verdict" (2) is the fast demo path. "Vérifier les six salles du musée" (3), or a click on any salle's drawer, opens **"Le musée entier"**: the same 5 rules run on every salle's real fiches, count vs seal, 104 fiches · 6/6 seals exact · 0 anomaly. Clicking the Médecine drawer opens the investigation. Also in "Outils" and the épilogue. |
 | **II. L'affaire** | Three beats timed to Vera's voice: the fiches appear; the rule (every published fiche counts once, and each must say when, how sure, and from where) leads to 20; then the visitor is invited to examine the records. The scene does not reveal the number of findings or mark suspect cards. |
 | **III. La salle** | The fiches are dealt onto a table, headed "Examinez les fiches." Each card shows ID, certainty level, title, years and number of sources. Three tools in a bottom dock (keys 1–3):<br>• **Lampe UV**: missing fields glow as hidden ink: the empty draft M-19 (date, niveau) and the "verified fact" M-03 without sources;<br>• **Confronter**: tap one card and then another, or drag one onto another, for a full-screen comparison row by row (duplicate M-07/M-18; M-03 shares the rare word "CRISPR" and is explained as "similaire ≠ doublon");<br>• **Chronologie**: cards line up on a 2000–2056 timeline in Établi / Imaginé / Sans niveau lanes, with a "2026 · fin du documenté" line and a hatched "hors période" zone after 2046 (M-20 in 2051; M-14, a 2046 vision labelled "Technologie existante", sits in the Établi lane far after 2026).<br>Each clue found shows a full-width "02 / 05" banner and fills a slot in the header. "Un indice" gives a hint; "Révéler le reste" lets PROOF reveal the rest. |
 | **IV. La reconstitution** | A big rolling counter applies each finding (20 → 19 → 18 → 17 → 17 → 17; the two flag-only findings show "0, le nombre tient, la fiche non"), then a ruler shows the range from 17 to 20. |
@@ -124,6 +124,19 @@ Rules now in the CSS:
 - **Paper cards** (`#ebe6da`, ink `#1c1925`) are unchanged.
 
 **Museum frame.** PROOF sits inside the national app: the header reads "Museum of the Future · MMXLVI · Year 2046 · Aile PROOF" in Sora, like the museum's. The opening has the museum's location plate (bottom left) and "Retour au musée" (M). Other chapters scroll, so they keep the way back in the "Outils" menu only. Linking from the national app: `index.html?return=<museum URL>` makes every "Retour au musée" go back there; without it, they return to the drawer. `?gate=0` skips chapter I (testing). `?layout=classic` restores the old header.
+
+**Embed mode (overlay inside the national app).** The museum opens `index.html?embed=1&origin=<museum origin>` in a full-screen iframe. Pause its own 3D first (`MuseumExperience` already has `frameloop={active ? 'always' : 'never'}`). In embed mode:
+- the page takes the museum's palette (graphite `#070a10`, cyan `#9fdcff`, violet `#8a6cff`);
+- "Retour au musée" becomes "Retour à l'aile I". It closes with Échap or M, and there is a "Retourner dans l'aile I" button on the epilogue.
+
+`?quality=low` (the museum's own flag) skips the three.js drawer and uses the flat card.
+
+The page sends `postMessage` to `origin` (or to the referrer's origin):
+- `proof:ready` on load;
+- `proof:result` when the case is closed;
+- `proof:close` when the visitor leaves.
+
+Each message has `{type, version:1, result_key, original_value, current_value, status, findings, reviewed, closed}`. The museum must check `event.origin`, hide the iframe on `proof:close`, and store `current_value`/`status` for the passport seal ("17 fiches · vérifié par PROOF" when `status` is `verified_by_checks` and `closed`). Tested with a stand-in host page: 20 → 17, `verified_by_checks`, and the iframe hides on Échap.
 
 ### Sound and voice
 - **Sound effects** are made in the browser with Web Audio: tick, deal, whoosh, hit, thud, chime, buzz.
@@ -164,29 +177,31 @@ Rules now in the CSS:
   - secrets only in `.env`;
   - rotate the ElevenLabs keys after the event.
 
-## 6. What's left, in priority order
+## 6. Current state and what's left, in priority order
 
-Context seen on event night: the national app is a 3D **"Museum of the Future"** (year 2046, English UI, a guide called **ARIA**, galleries behind coloured doors, a "passport 1/6", dark interface with thin cyan lines). PROOF's look and Vera's role should be adapted to fit inside it. That is the next frontend decision (B / Copilot).
+### State at the last handoff (3 Dec 2026, night)
+- **Data audited** against the organisers' PDF: our JSON matches it exactly on all 104 fiches, all 6 seal counts are right, the real data has **no anomalies**. The demo is therefore a **replay** of Salle 1 (20 counted vs the seal's 17), and the page says so. Full details: [`DATA_AUDIT.md`](DATA_AUDIT.md).
+- **All six salles can be checked**: backend (one result per salle, `/api/results/` returns 6, replays only on Salle 1) and page ("Le musée entier" panel: 104 fiches · 6/6 seals exact · 0 anomaly; opened by any 3D drawer, key 3 at the gate, "Outils", the épilogue).
+- **Backend**: 30 tests pass (`cd backend && .venv/bin/python manage.py test`). Contract v1.2, mocks regenerated from the real API.
+- **Page**: tested headlessly (Playwright + system Chromium) on desktop and phone: both datasets, fast path, clean path to the épilogue, panel, keys, 3D drawer picking. No console errors. Not yet played through by a human.
+- **Not committed yet** (as of this handoff): the audit, the six-salle work and this update. Commit them first if `git status` still shows them. `frontend/prototype/voix/c3.mp3` has a local change made by the user: leave it to them.
 
-1. **Play-test** `frontend/prototype/index.html` end to end on desktop and phone, including tap and drag comparison, and fix what breaks.
-2. ✅ **Museum backend: done, on the real fiches** (3 Dec, evening). 27 tests pass (`cd backend && .venv/bin/python manage.py test`). How it maps to the BGH brief:
-   - *consulter les données sources ou la règle* → `GET /api/investigations/{id}/sources/` (every fiche, `counted`, counting rule in words) + `formula`;
-   - *rejouer un cas d'incohérence et comparer* → `POST /api/investigations/` with a `scenario`; compare `original_value` with `proposed_value` / `current_value`;
-   - *accepter ou laisser à vérifier, choix et motif consultables* → `POST /api/findings/{id}/review/` (reason required), `GET /api/investigations/{id}/history/`, `GET /api/investigations/`.
+### Next steps
+1. **Keep verdicts after a reload** (BGH: *choix et motif consultables*). Not started. In `frontend/prototype/index.html`:
+   - state lives in `S` (built by `init(ds)`, ~line 1076); verdicts are written in `decide(f, status, reason)` (~line 1548) as `f.review = {status, reason, reviewer}`; the log is `S.events` via `addEvent()`; `restart()` rebuilds everything.
+   - **Minimum:** save `{ds, reviews by finding id, events, reviewer}` to `localStorage` (wrapped in try/catch) after each `decide`/`addEvent`, restore it in `init` for the same `ds`, clear it on "Rejouer". Finding IDs are stable (`F-001`… in detection order).
+   - **Better:** a small optional API layer: `POST /api/investigations/` (`result_key: salle_sante_fiches`, `scenario: complet` for `demo` / `propre` for `clean`), then `POST /api/findings/{id}/review/` on each verdict, `GET /api/investigations/{id}/history/` for the log. Fall back to the built-in data when the API is unreachable. API finding IDs look like `INV-001-F-001`; map them by `rule_id` + `record_ids`. Keep the page a single file, no framework.
+2. **Integration into the national app** (BGH: *intégrer un contrôle à l'application que vous réalisez pour le sujet national*). Needs the national-app teammate: a "Vérifier avec PROOF" button next to each salle's seal, linking to the page with `?return=<museum URL>` (already supported). Ask them: is the seal's count computed from the fiche list or written in the data? (If written, "declared vs counted" becomes a real check.) Real field names in `src/data/exhibitions/`? Optionally `GET /api/proof/records?result=...` returning `[{id, fields}]` for `PROOF_SOURCE_URL`. Write it up in `docs/INTEGRATION.md`.
+3. **Read BGH's full brief and the submission requirements** on nuitdelinfo.com/defis (we only have a one-line summary) and check nothing is missing.
+4. **Deploy early.** API: Render, Railway or PythonAnywhere (`gunicorn config.wsgi`; clear old data with `manage.py reset_demo`). Page: any static host. Test from a phone.
+5. **Human play-test** of all six chapters on desktop and phone (hold to stamp, drag to compare, typing reasons).
+6. **Jury material:** README section (where the 17 comes from, why the 20 is a replay, the three cases, "104 fiches · 0 anomalie"); a 3-minute demo script with "Aller au verdict" as backup; a screen recording.
+7. Optional: republish the hosted claude.ai preview; fill in `docs/NIGHT_DECISIONS.md` and the A/B names in `TEAM_PLAN.md`.
+8. After the event: rotate the ElevenLabs key.
 
-   The mocks were regenerated from the real API. A local `db.sqlite3` that still holds old `salle_sante_exposees` investigations must be cleared: `.venv/bin/python manage.py reset_demo`.
-   ✅ **The page now uses the real data too** (3 Dec, evening): built-in data, rules, texts, the 3D drawer labels and 14 of Vera's lines (re-recorded). Played through headlessly on desktop and phone with no console errors. Still ask the national-app teammate to confirm the app's "17" comes from the same `src/data/exhibitions/` data and what its field names are.
-3. **Connect the page to the API.** Keep the single-file page (don't rewrite it in React overnight). Add a small layer that uses `GET/POST /api/...` when available and the built-in data otherwise. Send verdicts to the review endpoint and the log to history, so they survive a reload.
-4. **`docs/INTEGRATION.md`** for the national-app teammate:
-   - where the app shows the chosen salle's real result and a "Vérifier avec PROOF" button that links to us with the result key;
-   - one endpoint from their side, `GET /api/proof/records?result=...` returning `[{id, fields}]`.
+How the backend maps to the BGH brief:
+- *consulter les données sources ou la règle* → `GET /api/investigations/{id}/sources/` (every fiche, `counted`, counting rule in words) + `formula`;
+- *rejouer un cas d'incohérence et comparer* → `POST /api/investigations/` with a `scenario`; compare `original_value` with `proposed_value` / `current_value`;
+- *accepter ou laisser à vérifier, choix et motif consultables* → `POST /api/findings/{id}/review/` (reason required), `GET /api/investigations/{id}/history/`, `GET /api/investigations/`.
 
-   For one real salle, get the exact result key, displayed label and value, calculation rule, complete source records, field meanings, and accepted values before replacing the demo. If possible, also get one known clean example and examples of data issues. Agree on the endpoint and mapping with the national-app teammate. The current page still has an embedded Salle Santé fixture and its own rules; the museum adapter and page API integration are not done. Keep subject specific mapping in `subject.py` and keep the page on the shared investigation contract.
-5. **Deploy early.** API: Render, Railway or PythonAnywhere (`gunicorn config.wsgi`). Page: any static host (Netlify, Vercel, GitHub Pages).
-6. **Jury material:**
-   - a README section explaining where the 17 comes from (and the 20 of the demo case) and the three cases;
-   - a 3-minute demo script (with "Aller directement au verdict" as a backup);
-   - a screen recording in case the network fails.
-7. Fill in `docs/NIGHT_DECISIONS.md` and the A/B names in `TEAM_PLAN.md`.
-
-Idea agreed earlier, not started: a general `verify(result, source_records, validation_rules)` with rules declared in config, and a second small dataset (reservations) to prove PROOF works on any subject. The current backend reservations demo can serve as that second dataset.
+Idea agreed earlier, not started: a general `verify(result, source_records, validation_rules)` with rules declared in config, and a second small dataset to prove PROOF works on any subject.

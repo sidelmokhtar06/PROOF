@@ -1,5 +1,49 @@
 {
- "_about": "Les 104 fiches du Musée du Futur 2046 (application nationale), extraites de « Musée du Futur 2046 — Contenus par catégorie » (version du 3 décembre 2026), elle-même tirée de src/data/exhibitions/ de l'application. Champs : salle, periode (section de la salle), titre, date (telle qu'affichée), niveau (niveau de certitude), format, sources.",
+ "_about": "Les 104 fiches du Musée du Futur 2046 (application nationale), extraites de « Musée du Futur 2046 — Contenus par catégorie » (version du 3 décembre 2026), elle-même tirée de src/data/exhibitions/ de l'application. Champs : salle, periode (section de la salle), titre, date (telle qu'affichée), niveau (niveau de certitude), format, sources. « salles » : les six salles dans l'ordre du musée, avec le sceau du passeport et le nombre de fiches qu'il annonce (« Sceau du passeport : … · Nombre de fiches : N »).",
+ "salles": [
+  {
+   "numero": 1,
+   "nom": "Médecine et santé humaine",
+   "prefixe": "M",
+   "sceau": "Sceau du Vivant",
+   "nombre_fiches": 17
+  },
+  {
+   "numero": 2,
+   "nom": "Technologie et intelligence artificielle",
+   "prefixe": "T",
+   "sceau": "Sceau des Esprits",
+   "nombre_fiches": 19
+  },
+  {
+   "numero": 3,
+   "nom": "Environnement et climat",
+   "prefixe": "C",
+   "sceau": "Sceau de la Biosphère",
+   "nombre_fiches": 17
+  },
+  {
+   "numero": 4,
+   "nom": "Espace et exploration",
+   "prefixe": "E",
+   "sceau": "Sceau orbital",
+   "nombre_fiches": 18
+  },
+  {
+   "numero": 5,
+   "nom": "Société et éducation",
+   "prefixe": "S",
+   "sceau": "Sceau de l’Agora",
+   "nombre_fiches": 16
+  },
+  {
+   "numero": 6,
+   "nom": "Énergie et vie du futur",
+   "prefixe": "H",
+   "sceau": "Sceau solaire",
+   "nombre_fiches": 17
+  }
+ ],
  "fiches": [
   {
    "id": "M-01",

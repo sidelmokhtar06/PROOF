@@ -1,6 +1,6 @@
 # PROOF — API Contract
 
-**Version: v1.1 (Musée du Futur 2046, Salle 1 — real fiches)**. Every example below is a real response, saved in `contracts/mock/`.
+**Version: v1.2 (Musée du Futur 2046, all six salles — real fiches)**. Every example below is a real response, saved in `contracts/mock/`.
 
 Rules: snake_case fields · ISO-8601 timestamps · IDs are strings · both people agree before any change · update `contracts/mock/` in the same commit.
 
@@ -14,8 +14,8 @@ Base URL: `VITE_API_URL` (e.g. `http://localhost:8000/api`)
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/results/` | — | `Result[]`, the results displayed in the main app (`results.json`) |
-| GET | `/scenarios/` | — | `Scenario[]`, the data cases that can be replayed (`scenarios.json`) |
+| GET | `/results/` | — | `Result[]`, the results displayed in the main app: one per salle, Salle 1 first (`results.json`) |
+| GET | `/scenarios/?result_key=…` | — | `Scenario[]`, the data cases that can be replayed for that result (default Salle 1, `scenarios.json`). Other salles: `propre` only |
 | GET | `/investigations/` | — | Every investigation, newest first, with status, result and number reviewed (`investigations.json`) |
 | POST | `/investigations/` | `{ "result_key": "salle_sante_fiches", "scenario": "doublon" }` (`scenario` optional) | `201 Investigation` (`investigation.json`) |
 | GET | `/investigations/{id}/` | — | `Investigation` |
@@ -89,9 +89,14 @@ The history is **append-only**. The original data is never overwritten.
 ```json
 { "key": "doublon", "label": "Doublon", "description": "M-18 est une seconde saisie de M-07…", "default": false }
 ```
-Keys: `propre` (the 17 real fiches, no finding) · `doublon` · `donnee_manquante` · `incoherence` · `complet` (every problem, default: the app shows 20, the truth is 17). If the backend has `PROOF_SOURCE_URL`, a `live` scenario (the national app's real data) comes first and is the default. Replays never change the number in `/results/`: that one only follows the default data.
+Result keys, one per salle: `salle_sante_fiches` (Salle 1, 17), `salle_technologie_fiches` (19), `salle_environnement_fiches` (17), `salle_espace_fiches` (18), `salle_societe_fiches` (16), `salle_energie_fiches` (17). The numbers are what each passport seal declares; on the real data PROOF counts the same and finds nothing.
+
+Only Salle 1 has replays. For any other salle, `scenario` must be omitted or `propre`, otherwise `400 invalid_input`.
+
+Salle 1 keys: `propre` (the 17 real fiches, no finding) · `doublon` · `donnee_manquante` · `incoherence` · `complet` (every problem, default: a replay where the salle counts 20; the museum's seal and the truth are 17). If the backend has `PROOF_SOURCE_URL`, a `live` scenario (the national app's real data) comes first and is the default. Replays never change the number in `/results/`: that one only follows the default data.
 
 ## Changelog
+- **v1.2** (event night): every salle can be checked. `/results/` returns six results (Salle 1 unchanged, first); `/scenarios/` takes an optional `result_key`. Additions only.
 - **v1.1** (event night): records are now the national app's **real fiches** (Salle 1, M-01…M-17, fields `salle, periode, titre, date, niveau, format, sources[]`). `result_key` renamed `salle_sante_exposees` → `salle_sante_fiches`; rule IDs `CHK-FICHE-COMPLETE`, `CHK-FICHE-UNIQUE`, `CHK-PERIODE`, `CHK-NIVEAU-PERIODE`, `CHK-SOURCE-FAIT`. Same shapes. Findings can have `impact_if_confirmed: 0`.
 - **v1** (event night): museum subject. New: `/scenarios/`, `GET /investigations/`, `/investigations/{id}/sources/`, `source.scenario`, finding `fields`, `context_ids`, `suggested_reasons`. Additions only: nothing was removed or renamed.
 - v0: prep version, reservations example domain.
