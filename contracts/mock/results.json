@@ -1,13 +1,13 @@
 [
   {
-    "key": "salle_sante_exposees",
-    "label": "Réussites exposées · Salle Santé",
-    "value": 17,
-    "unit": "réussites",
+    "key": "salle_sante_fiches",
+    "label": "Nombre de fiches · Salle 1 — Médecine et santé humaine",
+    "value": 19,
+    "unit": "fiches",
     "verification": {
       "status": "needs_attention",
       "investigation_id": "INV-001",
-      "checked_at": "2026-12-03T16:01:02Z"
+      "checked_at": "2026-12-03T17:06:33Z"
     }
   }
 ]

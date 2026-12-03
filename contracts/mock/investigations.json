@@ -1,19 +1,19 @@
 [
   {
     "id": "INV-001",
-    "created_at": "2026-12-03T16:01:02Z",
+    "created_at": "2026-12-03T17:06:33Z",
     "status": "needs_attention",
     "scenario": "complet",
     "result": {
-      "key": "salle_sante_exposees",
-      "label": "Réussites exposées · Salle Santé",
-      "unit": "réussites",
-      "original_value": 18,
-      "current_value": 17,
-      "proposed_value": 16,
-      "formula": "17 fiches comptées (statut « exposée », corrections confirmées appliquées)"
+      "key": "salle_sante_fiches",
+      "label": "Nombre de fiches · Salle 1 — Médecine et santé humaine",
+      "unit": "fiches",
+      "original_value": 20,
+      "current_value": 19,
+      "proposed_value": 17,
+      "formula": "19 fiches comptées (corrections confirmées appliquées)"
     },
     "reviewed": 1,
-    "findings": 4
+    "findings": 5
   }
 ]

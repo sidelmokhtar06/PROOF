@@ -1,37 +1,37 @@
 {
   "id": "INV-001",
-  "created_at": "2026-12-03T16:01:02Z",
+  "created_at": "2026-12-03T17:06:33Z",
   "status": "needs_attention",
   "result": {
-    "key": "salle_sante_exposees",
-    "label": "Réussites exposées · Salle Santé",
-    "unit": "réussites",
-    "original_value": 18,
-    "current_value": 18,
-    "proposed_value": 16,
-    "formula": "18 fiches comptées (statut « exposée », corrections confirmées appliquées)"
+    "key": "salle_sante_fiches",
+    "label": "Nombre de fiches · Salle 1 — Médecine et santé humaine",
+    "unit": "fiches",
+    "original_value": 20,
+    "current_value": 20,
+    "proposed_value": 17,
+    "formula": "20 fiches comptées (corrections confirmées appliquées)"
   },
   "source": {
-    "name": "inventaire de la Salle Santé",
-    "records_considered": 21,
-    "records_counted": 18,
+    "name": "fiches de la Salle 1 (src/data/exhibitions/)",
+    "records_considered": 20,
+    "records_counted": 20,
     "rule_version": "v1",
     "scenario": "complet"
   },
   "checks": [
     {
       "id": "CHK-FICHE-COMPLETE",
-      "label": "Chaque réussite exposée a une année et une source",
-      "rule_text": "statut « exposée » ⇒ annee et source renseignées",
+      "label": "Chaque fiche a un titre, une date et un niveau de certitude",
+      "rule_text": "fiche publiée ⇒ titre, date et niveau renseignés",
       "status": "flagged",
       "finding_ids": [
         "INV-001-F-001"
       ]
     },
     {
-      "id": "CHK-REUSSITE-UNIQUE",
-      "label": "Chaque réussite n'est comptée qu'une fois",
-      "rule_text": "titre (sans accents ni petits mots) + annee uniques parmi les fiches exposées",
+      "id": "CHK-FICHE-UNIQUE",
+      "label": "Chaque innovation n'a qu'une fiche",
+      "rule_text": "titre (sans accents, ponctuation ni petits mots) + années uniques dans la salle",
       "status": "flagged",
       "finding_ids": [
         "INV-001-F-002"
@@ -39,20 +39,29 @@
     },
     {
       "id": "CHK-PERIODE",
-      "label": "L'année est dans la période du musée (2006–2046)",
-      "rule_text": "statut « exposée » ⇒ 2006 ≤ annee ≤ 2046",
+      "label": "La fiche est datée dans la période du musée (2006–2046)",
+      "rule_text": "au moins une date entre 2006 et 2046, aucune après 2046",
       "status": "flagged",
       "finding_ids": [
         "INV-001-F-003"
       ]
     },
     {
-      "id": "CHK-RESERVE-VITRINE",
-      "label": "Une fiche « en réserve » n'occupe pas de vitrine",
-      "rule_text": "statut « en réserve » ⇒ vitrine vide",
+      "id": "CHK-NIVEAU-PERIODE",
+      "label": "Le niveau de certitude correspond à la période",
+      "rule_text": "2006–2026 ⇒ fait vérifié, technologie existante ou recherche ; 2026–2046 ⇒ projection ou scénario",
       "status": "flagged",
       "finding_ids": [
         "INV-001-F-004"
+      ]
+    },
+    {
+      "id": "CHK-SOURCE-FAIT",
+      "label": "Un fait historique vérifié cite ses sources",
+      "rule_text": "niveau « Fait historique vérifié » ⇒ au moins une source",
+      "status": "flagged",
+      "finding_ids": [
+        "INV-001-F-005"
       ]
     }
   ],
@@ -60,28 +69,28 @@
     {
       "id": "INV-001-F-001",
       "type": "missing_value",
-      "title": "Une réussite sans date ni source",
-      "explanation": "MR-060 « Implant cochléaire régénératif » n'a ni année ni source. Elle occupe pourtant la vitrine S-16.",
-      "why_it_matters": "Sans source, impossible de prouver que cette réussite a eu lieu. Souvenir effacé, ou erreur de saisie ?",
-      "suggested_action": "Demander l'année et la source au conservateur, ou retirer la fiche.",
+      "title": "Une fiche vide, publiée par erreur",
+      "explanation": "M-19 « Nouvelle fiche » n'a ni date ni niveau de certitude. Elle est pourtant comptée dans la salle.",
+      "why_it_matters": "Le visiteur voit une fiche de plus qu'il n'y a d'innovations présentées, et cette fiche ne dit ni quand ni à quel point c'est sûr.",
+      "suggested_action": "Vérifier si c'est un brouillon : le dépublier, ou le compléter.",
       "rule_id": "CHK-FICHE-COMPLETE",
       "record_ids": [
-        "MR-060"
+        "M-19"
       ],
       "fields": [
-        "annee",
-        "source"
+        "date",
+        "niveau"
       ],
       "context_ids": [],
       "suggested_reasons": {
         "confirmed": [
-          "Aucune trace de cette réussite : fiche retirée."
+          "Brouillon vide publié par erreur : fiche retirée."
         ],
         "rejected": [
-          "Réussite bien exposée, fiche incomplète : l'année et la source seront ajoutées."
+          "Vraie fiche en cours de rédaction : la date et le niveau seront ajoutés."
         ],
         "needs_info": [
-          "Demander la source au conservateur."
+          "Demander à l'équipe éditoriale si cette fiche est prévue."
         ]
       },
       "impact_if_confirmed": -1,
@@ -95,32 +104,31 @@
     {
       "id": "INV-001-F-002",
       "type": "duplicate",
-      "title": "La même réussite, inventoriée deux fois",
-      "explanation": "MR-031 « Vaccin à ARN messager » et MR-047 « Vaccin ARN messager » ont le même titre à un mot près, la même année (2020) et la même source.",
-      "why_it_matters": "La salle annonce une réussite de plus qu'elle n'en expose. Un visiteur cherchera une vitrine qui n'existe pas.",
-      "suggested_action": "Vérifier les deux vitrines, puis ne garder qu'une fiche.",
-      "rule_id": "CHK-REUSSITE-UNIQUE",
+      "title": "La même innovation, publiée deux fois",
+      "explanation": "M-07 « Thérapies géniques et première thérapie CRISPR autorisée » et M-18 « Thérapies géniques, première thérapie CRISPR autorisée » ont le même titre à la ponctuation près et les mêmes dates (2017 · 2019 · 2023) et les mêmes sources.",
+      "why_it_matters": "La salle annonce une fiche de plus qu'elle ne présente d'innovations.",
+      "suggested_action": "Comparer les deux fiches, puis n'en garder qu'une.",
+      "rule_id": "CHK-FICHE-UNIQUE",
       "record_ids": [
-        "MR-031",
-        "MR-047"
+        "M-07",
+        "M-18"
       ],
       "fields": [
         "titre",
-        "annee"
+        "date"
       ],
       "context_ids": [
-        "MR-044",
-        "MR-068"
+        "M-03"
       ],
       "suggested_reasons": {
         "confirmed": [
-          "Même réussite, même année, même source : une seule fiche saisie deux fois."
+          "Même innovation, mêmes dates, mêmes sources : une seule fiche saisie deux fois."
         ],
         "rejected": [
-          "Deux vitrines distinctes : la découverte et sa première campagne."
+          "Deux fiches distinctes sur des étapes différentes."
         ],
         "needs_info": [
-          "Passer voir les deux vitrines."
+          "Demander à l'équipe éditoriale laquelle garder."
         ]
       },
       "impact_if_confirmed": -1,
@@ -134,27 +142,27 @@
     {
       "id": "INV-001-F-003",
       "type": "inconsistent",
-      "title": "Une date venue d'après le musée",
-      "explanation": "MR-049 « Greffe de cornée imprimée en 3D » est datée de 2051. Le musée s'arrête en 2046.",
-      "why_it_matters": "Soit l'année est fausse, soit la réussite n'a pas sa place ici. Dans les deux cas, le chiffre affiché n'est pas fiable.",
-      "suggested_action": "Demander l'année exacte au conservateur.",
+      "title": "Une fiche venue d'après le musée",
+      "explanation": "M-20 « Le premier hôpital martien » est datée de 2051. Le musée s'arrête en 2046.",
+      "why_it_matters": "Soit la date est fausse, soit la fiche n'a pas sa place dans ce musée. Dans les deux cas, le nombre affiché n'est pas fiable.",
+      "suggested_action": "Demander la date prévue à l'équipe éditoriale.",
       "rule_id": "CHK-PERIODE",
       "record_ids": [
-        "MR-049"
+        "M-20"
       ],
       "fields": [
-        "annee"
+        "date"
       ],
       "context_ids": [],
       "suggested_reasons": {
         "confirmed": [
-          "Date impossible et aucune source sérieuse : fiche retirée du parcours."
+          "Hors de la période du musée : fiche retirée de la salle."
         ],
         "rejected": [
-          "Faute de frappe sur l'année : la fiche sera corrigée."
+          "Faute de frappe sur la date : la fiche sera corrigée."
         ],
         "needs_info": [
-          "Demander l'année exacte au conservateur."
+          "Demander la date prévue à l'équipe éditoriale."
         ]
       },
       "impact_if_confirmed": -1,
@@ -168,31 +176,65 @@
     {
       "id": "INV-001-F-004",
       "type": "inconsistent",
-      "title": "En réserve, mais dans une vitrine",
-      "explanation": "MR-057 « Cœur artificiel autonome » a le statut « en réserve », mais elle occupe la vitrine S-18 depuis le 12/11/2046.",
-      "why_it_matters": "Si elle est bien en salle, l'application cache aux visiteurs une réussite qu'ils peuvent voir.",
-      "suggested_action": "Passer voir la vitrine : si la réussite y est, corriger le statut en « exposée ».",
-      "rule_id": "CHK-RESERVE-VITRINE",
+      "title": "Un futur présenté comme du présent",
+      "explanation": "M-14 « L’hôpital intelligent et la prévention intégrée au quotidien » est dans la partie 2036–2046 de la salle, mais porte le niveau « Technologie existante ». Le musée réserve cette période à « Projection scientifique » ou « Scénario imaginé pour 2046 ».",
+      "why_it_matters": "Le niveau de certitude est ce qui dit au visiteur s'il peut y croire. Le nombre de fiches ne change pas, mais cette fiche promet plus qu'elle ne prouve.",
+      "suggested_action": "Remettre le niveau prévu par le musée pour cette période.",
+      "rule_id": "CHK-NIVEAU-PERIODE",
       "record_ids": [
-        "MR-057"
+        "M-14"
       ],
       "fields": [
-        "statut",
-        "vitrine"
+        "niveau",
+        "periode"
       ],
       "context_ids": [],
       "suggested_reasons": {
         "confirmed": [
-          "Vitrine occupée, cartel en place : la réussite est exposée."
+          "Vision pour 2046 étiquetée par erreur : niveau corrigé en « Scénario imaginé pour 2046 »."
         ],
         "rejected": [
-          "Vitrine préparée mais vide : l'installation est prévue plus tard."
+          "La fiche est mal classée dans la salle, pas mal étiquetée : elle changera de période."
         ],
         "needs_info": [
-          "Passer voir la vitrine."
+          "Demander à l'équipe éditoriale le niveau voulu."
         ]
       },
-      "impact_if_confirmed": 1,
+      "impact_if_confirmed": 0,
+      "review": {
+        "status": "pending",
+        "reason": null,
+        "reviewer": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "INV-001-F-005",
+      "type": "missing_value",
+      "title": "Un fait « vérifié », sans aucune source",
+      "explanation": "M-03 « CRISPR-Cas9, les ciseaux génétiques » porte le niveau « Fait historique vérifié », mais ne cite aucune source.",
+      "why_it_matters": "Le musée promet qu'un fait vérifié est documenté par une source primaire ou institutionnelle. Sans source, ce badge ne peut pas être contrôlé.",
+      "suggested_action": "Retrouver les sources de la fiche, ou baisser son niveau de certitude.",
+      "rule_id": "CHK-SOURCE-FAIT",
+      "record_ids": [
+        "M-03"
+      ],
+      "fields": [
+        "sources"
+      ],
+      "context_ids": [],
+      "suggested_reasons": {
+        "confirmed": [
+          "Sources perdues lors d'un import : à rétablir avant de garder le badge."
+        ],
+        "rejected": [
+          "Les sources sont affichées dans l'application ; seul l'export les a perdues."
+        ],
+        "needs_info": [
+          "Demander les sources à l'équipe éditoriale."
+        ]
+      },
+      "impact_if_confirmed": 0,
       "review": {
         "status": "pending",
         "reason": null,
@@ -203,98 +245,100 @@
   ],
   "records": [
     {
-      "id": "MR-031",
+      "id": "M-03",
       "fields": {
-        "titre": "Vaccin à ARN messager",
-        "annee": "2020",
-        "source": "NEJM, 2020",
-        "statut": "exposée",
-        "vitrine": "S-06",
-        "depuis": "2046-03-02"
+        "salle": "Médecine et santé humaine",
+        "periode": "2006–2016",
+        "titre": "CRISPR-Cas9, les ciseaux génétiques",
+        "date": "Juin 2012",
+        "niveau": "Fait historique vérifié",
+        "format": "détaillée",
+        "sources": []
+      },
+      "finding_ids": [
+        "INV-001-F-005"
+      ]
+    },
+    {
+      "id": "M-07",
+      "fields": {
+        "salle": "Médecine et santé humaine",
+        "periode": "2016–2026",
+        "titre": "Thérapies géniques et première thérapie CRISPR autorisée",
+        "date": "2017 · 2019 · 2023",
+        "niveau": "Fait historique vérifié",
+        "format": "compacte",
+        "sources": [
+          "FDA (Luxturna 2017, Zolgensma 2019, Casgevy 2023)",
+          "MHRA, 16 novembre 2023"
+        ]
       },
       "finding_ids": [
         "INV-001-F-002"
       ]
     },
     {
-      "id": "MR-044",
+      "id": "M-14",
       "fields": {
-        "titre": "Vaccin antipaludique R21",
-        "annee": "2023",
-        "source": "OMS, 2023",
-        "statut": "exposée",
-        "vitrine": "S-10",
-        "depuis": "2046-03-02"
-      },
-      "finding_ids": []
-    },
-    {
-      "id": "MR-047",
-      "fields": {
-        "titre": "Vaccin ARN messager",
-        "annee": "2020",
-        "source": "NEJM, 2020",
-        "statut": "exposée",
-        "vitrine": "S-13",
-        "depuis": "2046-09-20"
-      },
-      "finding_ids": [
-        "INV-001-F-002"
-      ]
-    },
-    {
-      "id": "MR-049",
-      "fields": {
-        "titre": "Greffe de cornée imprimée en 3D",
-        "annee": "2051",
-        "source": "Archives du musée",
-        "statut": "exposée",
-        "vitrine": "S-14",
-        "depuis": "2046-09-20"
-      },
-      "finding_ids": [
-        "INV-001-F-003"
-      ]
-    },
-    {
-      "id": "MR-057",
-      "fields": {
-        "titre": "Cœur artificiel autonome",
-        "annee": "2041",
-        "source": "Lancet, 2041",
-        "statut": "en réserve",
-        "vitrine": "S-18",
-        "depuis": "2046-11-12"
+        "salle": "Médecine et santé humaine",
+        "periode": "2036–2046",
+        "titre": "L’hôpital intelligent et la prévention intégrée au quotidien",
+        "date": "2036–2046",
+        "niveau": "Technologie existante",
+        "format": "prospective",
+        "sources": []
       },
       "finding_ids": [
         "INV-001-F-004"
       ]
     },
     {
-      "id": "MR-060",
+      "id": "M-18",
       "fields": {
-        "titre": "Implant cochléaire régénératif",
-        "annee": "",
-        "source": "",
-        "statut": "exposée",
-        "vitrine": "S-16",
-        "depuis": "2046-10-01"
+        "salle": "Médecine et santé humaine",
+        "periode": "2016–2026",
+        "titre": "Thérapies géniques, première thérapie CRISPR autorisée",
+        "date": "2017 · 2019 · 2023",
+        "niveau": "Fait historique vérifié",
+        "format": "compacte",
+        "sources": [
+          "FDA (Luxturna 2017, Zolgensma 2019, Casgevy 2023)",
+          "MHRA, 16 novembre 2023"
+        ]
+      },
+      "finding_ids": [
+        "INV-001-F-002"
+      ]
+    },
+    {
+      "id": "M-19",
+      "fields": {
+        "salle": "Médecine et santé humaine",
+        "periode": "",
+        "titre": "Nouvelle fiche",
+        "date": "",
+        "niveau": "",
+        "format": "compacte",
+        "sources": []
       },
       "finding_ids": [
         "INV-001-F-001"
       ]
     },
     {
-      "id": "MR-068",
+      "id": "M-20",
       "fields": {
-        "titre": "Vaccin universel contre la grippe",
-        "annee": "2039",
-        "source": "OMS, 2039",
-        "statut": "exposée",
-        "vitrine": "S-19",
-        "depuis": "2046-09-20"
+        "salle": "Médecine et santé humaine",
+        "periode": "2036–2046",
+        "titre": "Le premier hôpital martien",
+        "date": "2051",
+        "niveau": "Scénario imaginé pour 2046",
+        "format": "prospective",
+        "sources": []
       },
-      "finding_ids": []
+      "finding_ids": [
+        "INV-001-F-003"
+      ]
     }
   ]
 }

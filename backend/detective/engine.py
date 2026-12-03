@@ -45,6 +45,8 @@ class Issue:
 
 
 def is_empty(value: Any) -> bool:
+    if isinstance(value, (list, tuple, dict, set)):
+        return not value
     return value is None or (isinstance(value, str) and not value.strip())
 
 
@@ -57,12 +59,15 @@ class Rule:
     """Base rule. Optional wording hooks, so an adapter can speak the subject's language:
     title: str shown as the finding title · explain: callable(record or group) -> str
     suggested_reasons: {"confirmed": [...], "rejected": [...], "needs_info": [...]} for the review form.
+    adjusts_count: False for a problem that makes a record untrustworthy without changing the
+    number (e.g. a wrong label): the finding is still reviewed, but its impact is 0.
     """
     type = ""
 
     def __init__(self, id, label, rule_text, why_it_matters, suggested_action,
-                 title=None, explain=None, suggested_reasons=None):
+                 title=None, explain=None, suggested_reasons=None, adjusts_count=True):
         self.id, self.label, self.rule_text = id, label, rule_text
+        self.adjusts_count = adjusts_count
         self.why_it_matters, self.suggested_action = why_it_matters, suggested_action
         self.title, self.explain_fn = title, explain
         self.suggested_reasons = suggested_reasons or {}
@@ -70,27 +75,34 @@ class Rule:
     def check(self, records: list, counted: list) -> list:
         raise NotImplementedError
 
+    def fix(self, kind, ids):
+        """The exclude/include effect of an issue, or none for a flag-only rule."""
+        return {kind: ids} if self.adjusts_count else {}
+
 
 class RequiredField(Rule):
     """A counted record must have every field in `field_names` filled. Fix: stop counting it.
-    One issue per record, listing all its missing fields."""
+    One issue per record, listing all its missing fields.
+    `when(fields) -> bool`: only check the records it accepts (e.g. "a verified fact needs a source")."""
     type = "missing_value"
 
-    def __init__(self, *field_names, **text):
+    def __init__(self, *field_names, when=None, **text):
         super().__init__(**text)
-        self.field_names = field_names
+        self.field_names, self.when = field_names, when
 
     def check(self, records, counted):
         for f in self.field_names:
             _require_field(records, f)
         issues = []
         for r in counted:
+            if self.when and not self.when(r["fields"]):
+                continue
             missing = [f for f in self.field_names if is_empty(r["fields"].get(f))]
             if missing:
                 text = (self.explain_fn(r) if self.explain_fn
                         else f"{r['id']} is counted but has no {' or '.join(repr(f) for f in missing)}.")
                 issues.append(Issue(self.type, self.title or f"Missing {', '.join(missing)}", text,
-                                    record_ids=[r["id"]], exclude=[r["id"]], fields=missing))
+                                    record_ids=[r["id"]], fields=missing, **self.fix("exclude", [r["id"]])))
         return issues
 
 
@@ -136,7 +148,7 @@ class UniqueKey(Rule):
                     else f"{_join(ids)} share {shared} and were {'both' if len(ids) == 2 else 'all'} counted.")
             issues.append(Issue(
                 self.type, self.title or "Same record counted more than once", text,
-                record_ids=ids, exclude=ids[1:], context_ids=similar, fields=list(self.fields)))
+                record_ids=ids, context_ids=similar, fields=list(self.fields), **self.fix("exclude", ids[1:])))
         return issues
 
 
@@ -161,7 +173,7 @@ class Consistency(Rule):
         fix = "exclude" if self.scope == "counted" else "include"
         return [
             Issue(self.type, self.title or self.label, self.explain(r), record_ids=[r["id"]],
-                  fields=list(self.needs), **{fix: [r["id"]]})
+                  fields=list(self.needs), **self.fix(fix, [r["id"]]))
             for r in in_scope if not self.predicate(r["fields"])
         ]
 

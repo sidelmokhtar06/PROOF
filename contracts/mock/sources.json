@@ -1,90 +1,135 @@
 {
   "result": {
-    "key": "salle_sante_exposees",
-    "label": "Réussites exposées · Salle Santé",
-    "unit": "réussites",
-    "original_value": 18,
-    "current_value": 18,
-    "proposed_value": 16,
-    "formula": "18 fiches comptées (statut « exposée », corrections confirmées appliquées)"
+    "key": "salle_sante_fiches",
+    "label": "Nombre de fiches · Salle 1 — Médecine et santé humaine",
+    "unit": "fiches",
+    "original_value": 20,
+    "current_value": 20,
+    "proposed_value": 17,
+    "formula": "20 fiches comptées (corrections confirmées appliquées)"
   },
-  "counting_rule": "On compte les fiches d'inventaire de la salle dont le statut est « exposée ». Les fiches « en réserve » ou « retirée » ne sont pas comptées.",
+  "counting_rule": "On compte les fiches publiées dans la Salle 1. Chaque fiche porte une date, un des cinq niveaux de certitude du musée et, pour un fait historique vérifié, ses sources.",
   "scenario": "complet",
   "records": [
     {
-      "id": "MR-011",
+      "id": "M-01",
       "fields": {
-        "titre": "Pancréas artificiel",
-        "annee": "2016",
-        "source": "FDA, 2016",
-        "statut": "exposée",
-        "vitrine": "S-01",
-        "depuis": "2046-03-02"
+        "salle": "Médecine et santé humaine",
+        "periode": "2006–2016",
+        "titre": "Le séquençage du génome à haut débit",
+        "date": "2006–2007",
+        "niveau": "Fait historique vérifié",
+        "format": "détaillée",
+        "sources": [
+          "NHGRI, « The Cost of Sequencing a Human Genome » et « DNA Sequencing Costs: Data » — https://www.genome.gov",
+          "Nurk et al., « The complete sequence of a human genome », Science 376, 2022"
+        ]
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-014",
+      "id": "M-02",
       "fields": {
-        "titre": "IRM à 7 teslas",
-        "annee": "2017",
-        "source": "FDA, 2017",
-        "statut": "exposée",
-        "vitrine": "S-02",
-        "depuis": "2046-03-02"
+        "salle": "Médecine et santé humaine",
+        "periode": "2006–2016",
+        "titre": "Les cellules souches pluripotentes induites (iPS)",
+        "date": "2006 · 2007",
+        "niveau": "Fait historique vérifié",
+        "format": "compacte",
+        "sources": [
+          "Takahashi et Yamanaka, Cell 126, 2006",
+          "Fondation Nobel, médecine 2012 — https://www.nobelprize.org",
+          "RIKEN, essai clinique de 2014"
+        ]
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-019",
+      "id": "M-03",
       "fields": {
-        "titre": "Édition génomique CRISPR-Cas9",
-        "annee": "2012",
-        "source": "Science, 2012",
-        "statut": "exposée",
-        "vitrine": "S-03",
-        "depuis": "2046-03-02"
+        "salle": "Médecine et santé humaine",
+        "periode": "2006–2016",
+        "titre": "CRISPR-Cas9, les ciseaux génétiques",
+        "date": "Juin 2012",
+        "niveau": "Fait historique vérifié",
+        "format": "détaillée",
+        "sources": []
+      },
+      "counted": true,
+      "finding_ids": [
+        "INV-001-F-005"
+      ]
+    },
+    {
+      "id": "M-04",
+      "fields": {
+        "salle": "Médecine et santé humaine",
+        "periode": "2006–2016",
+        "titre": "L’immunothérapie contre le cancer",
+        "date": "2011 · 2017",
+        "niveau": "Fait historique vérifié",
+        "format": "détaillée",
+        "sources": [
+          "Fondation Nobel, médecine 2018 — https://www.nobelprize.org",
+          "FDA, approbation de Kymriah (tisagenlecleucel), août 2017",
+          "FDA, approbation de Yervoy (ipilimumab), mars 2011"
+        ]
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-022",
+      "id": "M-05",
       "fields": {
-        "titre": "Organoïdes cérébraux",
-        "annee": "2013",
-        "source": "Nature, 2013",
-        "statut": "exposée",
-        "vitrine": "S-04",
-        "depuis": "2046-03-02"
+        "salle": "Médecine et santé humaine",
+        "periode": "2006–2016",
+        "titre": "Chirurgie robotisée, imagerie et télémédecine",
+        "date": "2006–2017",
+        "niveau": "Technologie existante",
+        "format": "compacte",
+        "sources": [
+          "FDA, autorisation du système da Vinci (2000)",
+          "FDA, autorisation du Magnetom Terra (octobre 2017)",
+          "OMS, Global strategy on digital health 2020–2025 — https://www.who.int"
+        ]
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-027",
+      "id": "M-06",
       "fields": {
-        "titre": "Rein bio-imprimé",
-        "annee": "2034",
-        "source": "Lancet, 2034",
-        "statut": "exposée",
-        "vitrine": "S-05",
-        "depuis": "2046-04-15"
+        "salle": "Médecine et santé humaine",
+        "periode": "2016–2026",
+        "titre": "Les vaccins à ARN messager",
+        "date": "2005 · 2 décembre 2020",
+        "niveau": "Fait historique vérifié",
+        "format": "détaillée",
+        "sources": [
+          "Karikó et al., Immunity 23, 2005",
+          "Fondation Nobel, médecine 2023 — https://www.nobelprize.org",
+          "MHRA (Royaume-Uni), autorisation du 2 décembre 2020",
+          "FDA, autorisation d’urgence du 11 décembre 2020"
+        ]
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-031",
+      "id": "M-07",
       "fields": {
-        "titre": "Vaccin à ARN messager",
-        "annee": "2020",
-        "source": "NEJM, 2020",
-        "statut": "exposée",
-        "vitrine": "S-06",
-        "depuis": "2046-03-02"
+        "salle": "Médecine et santé humaine",
+        "periode": "2016–2026",
+        "titre": "Thérapies géniques et première thérapie CRISPR autorisée",
+        "date": "2017 · 2019 · 2023",
+        "niveau": "Fait historique vérifié",
+        "format": "compacte",
+        "sources": [
+          "FDA (Luxturna 2017, Zolgensma 2019, Casgevy 2023)",
+          "MHRA, 16 novembre 2023"
+        ]
       },
       "counted": true,
       "finding_ids": [
@@ -92,150 +137,188 @@
       ]
     },
     {
-      "id": "MR-036",
+      "id": "M-08",
       "fields": {
-        "titre": "Exosquelette de marche",
-        "annee": "2026",
-        "source": "Archives du musée",
-        "statut": "exposée",
-        "vitrine": "S-07",
-        "depuis": "2046-04-15"
+        "salle": "Médecine et santé humaine",
+        "periode": "2016–2026",
+        "titre": "L’IA en imagerie et en biologie",
+        "date": "Avril 2018 · 2020",
+        "niveau": "Technologie existante",
+        "format": "détaillée",
+        "sources": [
+          "FDA, autorisation De Novo d’IDx-DR, 11 avril 2018",
+          "Jumper et al., Nature 596, 2021",
+          "Fondation Nobel, chimie 2024 — https://www.nobelprize.org/prizes/chemistry/2024/summary/"
+        ]
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-038",
+      "id": "M-09",
       "fields": {
-        "titre": "Main prothétique sensible",
-        "annee": "2024",
-        "source": "Science Robotics, 2024",
-        "statut": "en réserve",
-        "vitrine": "",
-        "depuis": ""
-      },
-      "counted": false,
-      "finding_ids": []
-    },
-    {
-      "id": "MR-040",
-      "fields": {
-        "titre": "Halicine, antibiotique trouvé par IA",
-        "annee": "2020",
-        "source": "Cell, 2020",
-        "statut": "exposée",
-        "vitrine": "S-08",
-        "depuis": "2046-03-02"
+        "salle": "Médecine et santé humaine",
+        "periode": "2016–2026",
+        "titre": "Organes, tissus et xénogreffes",
+        "date": "2009 · 2022",
+        "niveau": "Recherche en cours",
+        "format": "compacte",
+        "sources": [
+          "Sato et al., Nature 459, 2009",
+          "University of Maryland School of Medicine, communiqués de 2022"
+        ]
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-042",
+      "id": "M-10",
       "fields": {
-        "titre": "Pancréas bioartificiel",
-        "annee": "2031",
-        "source": "NEJM, 2031",
-        "statut": "exposée",
-        "vitrine": "S-09",
-        "depuis": "2046-04-15"
+        "salle": "Médecine et santé humaine",
+        "periode": "2016–2026",
+        "titre": "Dispositifs médicaux connectés et maladies neurodégénératives",
+        "date": "2018 · 2023",
+        "niveau": "Technologie existante",
+        "format": "compacte",
+        "sources": [
+          "FDA, communiqués de 2018 (ECG) et de juillet 2023 (lécanémab)",
+          "van Dyck et al., New England Journal of Medicine, 2023"
+        ]
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-044",
+      "id": "M-11",
       "fields": {
-        "titre": "Vaccin antipaludique R21",
-        "annee": "2023",
-        "source": "OMS, 2023",
-        "statut": "exposée",
-        "vitrine": "S-10",
-        "depuis": "2046-03-02"
+        "salle": "Médecine et santé humaine",
+        "periode": "2026–2036",
+        "titre": "Diagnostic précoce et médecine personnalisée accessible",
+        "date": "2026–2036",
+        "niveau": "Projection scientifique",
+        "format": "prospective",
+        "sources": []
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-047",
+      "id": "M-12",
       "fields": {
-        "titre": "Vaccin ARN messager",
-        "annee": "2020",
-        "source": "NEJM, 2020",
-        "statut": "exposée",
-        "vitrine": "S-13",
-        "depuis": "2046-09-20"
-      },
-      "counted": true,
-      "finding_ids": [
-        "INV-001-F-002"
-      ]
-    },
-    {
-      "id": "MR-049",
-      "fields": {
-        "titre": "Greffe de cornée imprimée en 3D",
-        "annee": "2051",
-        "source": "Archives du musée",
-        "statut": "exposée",
-        "vitrine": "S-14",
-        "depuis": "2046-09-20"
-      },
-      "counted": true,
-      "finding_ids": [
-        "INV-001-F-003"
-      ]
-    },
-    {
-      "id": "MR-052",
-      "fields": {
-        "titre": "Thérapie génique de la drépanocytose",
-        "annee": "2023",
-        "source": "FDA, 2023",
-        "statut": "exposée",
-        "vitrine": "S-11",
-        "depuis": "2046-03-02"
+        "salle": "Médecine et santé humaine",
+        "periode": "2026–2036",
+        "titre": "Nouveaux traitements ciblés et thérapies régénératives",
+        "date": "2026–2036",
+        "niveau": "Projection scientifique",
+        "format": "prospective",
+        "sources": []
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-055",
+      "id": "M-13",
       "fields": {
-        "titre": "Œil bionique",
-        "annee": "2038",
-        "source": "Nature, 2038",
-        "statut": "exposée",
-        "vitrine": "S-12",
-        "depuis": "2046-04-15"
+        "salle": "Médecine et santé humaine",
+        "periode": "2026–2036",
+        "titre": "Prothèses adaptatives et interfaces neuronales",
+        "date": "2026–2036",
+        "niveau": "Projection scientifique",
+        "format": "prospective",
+        "sources": []
       },
       "counted": true,
       "finding_ids": []
     },
     {
-      "id": "MR-057",
+      "id": "M-16",
       "fields": {
-        "titre": "Cœur artificiel autonome",
-        "annee": "2041",
-        "source": "Lancet, 2041",
-        "statut": "en réserve",
-        "vitrine": "S-18",
-        "depuis": "2046-11-12"
+        "salle": "Médecine et santé humaine",
+        "periode": "2026–2036",
+        "titre": "Antibiorésistance : diagnostics rapides et nouvelles armes",
+        "date": "2026–2036",
+        "niveau": "Projection scientifique",
+        "format": "prospective",
+        "sources": [
+          "OMS, résistance aux antimicrobiens (aide-mémoire) — https://www.who.int"
+        ]
       },
-      "counted": false,
+      "counted": true,
+      "finding_ids": []
+    },
+    {
+      "id": "M-14",
+      "fields": {
+        "salle": "Médecine et santé humaine",
+        "periode": "2036–2046",
+        "titre": "L’hôpital intelligent et la prévention intégrée au quotidien",
+        "date": "2036–2046",
+        "niveau": "Technologie existante",
+        "format": "prospective",
+        "sources": []
+      },
+      "counted": true,
       "finding_ids": [
         "INV-001-F-004"
       ]
     },
     {
-      "id": "MR-060",
+      "id": "M-15",
       "fields": {
-        "titre": "Implant cochléaire régénératif",
-        "annee": "",
-        "source": "",
-        "statut": "exposée",
-        "vitrine": "S-16",
-        "depuis": "2046-10-01"
+        "salle": "Médecine et santé humaine",
+        "periode": "2036–2046",
+        "titre": "Thérapies de nouvelle génération pour tous ?",
+        "date": "2036–2046",
+        "niveau": "Scénario imaginé pour 2046",
+        "format": "prospective",
+        "sources": []
+      },
+      "counted": true,
+      "finding_ids": []
+    },
+    {
+      "id": "M-17",
+      "fields": {
+        "salle": "Médecine et santé humaine",
+        "periode": "2036–2046",
+        "titre": "Vieillir en bonne santé",
+        "date": "2036–2046",
+        "niveau": "Scénario imaginé pour 2046",
+        "format": "prospective",
+        "sources": []
+      },
+      "counted": true,
+      "finding_ids": []
+    },
+    {
+      "id": "M-18",
+      "fields": {
+        "salle": "Médecine et santé humaine",
+        "periode": "2016–2026",
+        "titre": "Thérapies géniques, première thérapie CRISPR autorisée",
+        "date": "2017 · 2019 · 2023",
+        "niveau": "Fait historique vérifié",
+        "format": "compacte",
+        "sources": [
+          "FDA (Luxturna 2017, Zolgensma 2019, Casgevy 2023)",
+          "MHRA, 16 novembre 2023"
+        ]
+      },
+      "counted": true,
+      "finding_ids": [
+        "INV-001-F-002"
+      ]
+    },
+    {
+      "id": "M-19",
+      "fields": {
+        "salle": "Médecine et santé humaine",
+        "periode": "",
+        "titre": "Nouvelle fiche",
+        "date": "",
+        "niveau": "",
+        "format": "compacte",
+        "sources": []
       },
       "counted": true,
       "finding_ids": [
@@ -243,56 +326,20 @@
       ]
     },
     {
-      "id": "MR-062",
+      "id": "M-20",
       "fields": {
-        "titre": "Diagnostic par la voix",
-        "annee": "2036",
-        "source": "Nature Medicine, 2036",
-        "statut": "exposée",
-        "vitrine": "S-15",
-        "depuis": "2046-04-15"
+        "salle": "Médecine et santé humaine",
+        "periode": "2036–2046",
+        "titre": "Le premier hôpital martien",
+        "date": "2051",
+        "niveau": "Scénario imaginé pour 2046",
+        "format": "prospective",
+        "sources": []
       },
       "counted": true,
-      "finding_ids": []
-    },
-    {
-      "id": "MR-064",
-      "fields": {
-        "titre": "Greffe d'utérus",
-        "annee": "2014",
-        "source": "Lancet, 2014",
-        "statut": "retirée",
-        "vitrine": "",
-        "depuis": ""
-      },
-      "counted": false,
-      "finding_ids": []
-    },
-    {
-      "id": "MR-066",
-      "fields": {
-        "titre": "Nanorobots anticancer",
-        "annee": "2044",
-        "source": "Science, 2044",
-        "statut": "exposée",
-        "vitrine": "S-17",
-        "depuis": "2046-09-20"
-      },
-      "counted": true,
-      "finding_ids": []
-    },
-    {
-      "id": "MR-068",
-      "fields": {
-        "titre": "Vaccin universel contre la grippe",
-        "annee": "2039",
-        "source": "OMS, 2039",
-        "statut": "exposée",
-        "vitrine": "S-19",
-        "depuis": "2046-09-20"
-      },
-      "counted": true,
-      "finding_ids": []
+      "finding_ids": [
+        "INV-001-F-003"
+      ]
     }
   ]
 }

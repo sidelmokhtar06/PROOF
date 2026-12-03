@@ -144,9 +144,6 @@ class StableIds(unittest.TestCase):
                          [f["id"] for f in run(records, {"F-001": {"status": "confirmed"}})["findings"]])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class NewOptions(unittest.TestCase):
     """normalize / similar_if on UniqueKey, several fields on RequiredField, wording hooks."""
@@ -173,3 +170,24 @@ class NewOptions(unittest.TestCase):
         fs = investigate(recs, self.RES, [rule])["findings"]
         self.assertEqual([(f["record_ids"], f["fields"]) for f in fs], [(["X"], ["a", "b"]), (["Y"], ["b"])])
         self.assertEqual((fs[0]["explanation"], fs[0]["suggested_reasons"]), ("X incomplete", {"confirmed": ["ok"]}))
+
+    def test_required_field_when_and_empty_list(self):
+        rule = RequiredField("sources", when=lambda f: f["level"] == "fact", id="S", label="s", rule_text="s", **TEXT)
+        recs = [{"id": "A", "fields": {"level": "fact", "sources": []}},
+                {"id": "B", "fields": {"level": "guess", "sources": []}},
+                {"id": "C", "fields": {"level": "fact", "sources": ["x"]}}]
+        [f] = investigate(recs, self.RES, [rule])["findings"]
+        self.assertEqual((f["record_ids"], f["impact_if_confirmed"]), (["A"], -1))
+
+    def test_flag_only_rule_never_changes_the_value(self):
+        rules = [Consistency(lambda f: f["ok"], adjusts_count=False, id="C", label="c", rule_text="c", **TEXT),
+                 RequiredField("a", adjusts_count=False, id="R", label="r", rule_text="r", **TEXT)]
+        recs = [{"id": "A", "fields": {"ok": False, "a": ""}}, {"id": "B", "fields": {"ok": True, "a": "1"}}]
+        fs = investigate(recs, self.RES, rules)["findings"]
+        self.assertEqual([f["impact_if_confirmed"] for f in fs], [0, 0])
+        done = investigate(recs, self.RES, rules, {f["id"]: {"status": "confirmed"} for f in fs})
+        self.assertEqual((done["result"]["current_value"], done["status"]), (2, "verified_by_checks"))
+
+
+if __name__ == "__main__":
+    unittest.main()

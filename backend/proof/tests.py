@@ -4,7 +4,7 @@ from django.conf import settings
 from django.test import TestCase
 
 MOCKS = settings.BASE_DIR.parent / "contracts" / "mock"
-KEY = "salle_sante_exposees"
+KEY = "salle_sante_fiches"
 
 
 def shape(x):
@@ -41,29 +41,31 @@ class ApiTests(TestCase):
         inv = self.start()
         self.assertEqual(shape(inv), shape(mock("investigation.json")))
         r = inv["result"]
-        self.assertEqual((r["original_value"], r["current_value"], r["proposed_value"]), (18, 18, 16))
+        self.assertEqual((r["original_value"], r["current_value"], r["proposed_value"]), (20, 20, 17))
         self.assertEqual(inv["source"]["scenario"], "complet")
-        self.assertEqual(inv["source"]["records_considered"], 21)
+        self.assertEqual(inv["source"]["records_considered"], 20)
         got = {f["rule_id"]: (f["record_ids"], f["impact_if_confirmed"]) for f in inv["findings"]}
         self.assertEqual(got, {
-            "CHK-FICHE-COMPLETE": (["MR-060"], -1),
-            "CHK-REUSSITE-UNIQUE": (["MR-031", "MR-047"], -1),
-            "CHK-PERIODE": (["MR-049"], -1),
-            "CHK-RESERVE-VITRINE": (["MR-057"], 1),
+            "CHK-FICHE-COMPLETE": (["M-19"], -1),
+            "CHK-FICHE-UNIQUE": (["M-07", "M-18"], -1),
+            "CHK-PERIODE": (["M-20"], -1),
+            "CHK-NIVEAU-PERIODE": (["M-14"], 0),   # wrong badge: the count is right, the trust is not
+            "CHK-SOURCE-FAIT": (["M-03"], 0),
         })
-        dup = self.finding(inv, "CHK-REUSSITE-UNIQUE")
-        self.assertEqual(dup["context_ids"], ["MR-044", "MR-068"])  # look-alikes, never flagged
-        self.assertEqual(self.finding(inv, "CHK-FICHE-COMPLETE")["fields"], ["annee", "source"])
+        dup = self.finding(inv, "CHK-FICHE-UNIQUE")
+        self.assertEqual(dup["context_ids"], ["M-03"])  # CRISPR look-alike from 2012, never flagged
+        self.assertEqual(self.finding(inv, "CHK-FICHE-COMPLETE")["fields"], ["date", "niveau"])
         self.assertEqual(self.client.get(f"/api/investigations/{inv['id']}/").json(), inv)
 
     def test_scenarios_replay_each_problem(self):
         self.assertEqual(shape(self.client.get("/api/scenarios/").json()), shape(mock("scenarios.json")))
-        expect = {"propre": (0, 18), "doublon": (1, 17), "donnee_manquante": (1, 17),
-                  "incoherence": (2, 18), "complet": (4, 16)}
-        for name, (n, proposed) in expect.items():
+        # Planted fiches inflate the number the app shows; the truth is always the 17 real fiches.
+        expect = {"propre": (0, 17), "doublon": (1, 18), "donnee_manquante": (2, 18),
+                  "incoherence": (2, 18), "complet": (5, 20)}
+        for name, (n, shown) in expect.items():
             inv = self.start(name)
-            self.assertEqual((len(inv["findings"]), inv["result"]["proposed_value"]), (n, proposed), name)
-            self.assertEqual(inv["result"]["original_value"], 18, name)
+            r = inv["result"]
+            self.assertEqual((len(inv["findings"]), r["original_value"], r["proposed_value"]), (n, shown, 17), name)
         self.assertEqual(self.start("propre")["status"], "verified_by_checks")
         bad = self.post("/api/investigations/", {"result_key": KEY, "scenario": "nope"})
         self.assertEqual(bad.json()["error"]["code"], "invalid_input")
@@ -72,25 +74,25 @@ class ApiTests(TestCase):
         inv = self.start()
         src = self.client.get(f"/api/investigations/{inv['id']}/sources/").json()
         self.assertEqual(shape(src), shape(mock("sources.json")))
-        self.assertEqual(len(src["records"]), 21)
-        self.assertEqual(sum(r["counted"] for r in src["records"]), 18)
-        self.assertIn("exposée", src["counting_rule"])
-        mr057 = next(r for r in src["records"] if r["id"] == "MR-057")
-        self.assertEqual((mr057["counted"], len(mr057["finding_ids"])), (False, 1))
+        self.assertEqual(len(src["records"]), 20)
+        self.assertEqual(sum(r["counted"] for r in src["records"]), 20)
+        self.assertIn("Salle 1", src["counting_rule"])
+        m03 = next(r for r in src["records"] if r["id"] == "M-03")
+        self.assertEqual((m03["fields"]["sources"], len(m03["finding_ids"])), ([], 1))
 
     def test_decisions_recalculate_and_stay_consultable(self):
         inv = self.start()
-        dup = self.finding(inv, "CHK-REUSSITE-UNIQUE")["id"]
-        res = self.review(dup, "confirmed", "Même réussite saisie deux fois.")
+        dup = self.finding(inv, "CHK-FICHE-UNIQUE")["id"]
+        res = self.review(dup, "confirmed", "Même innovation saisie deux fois.")
         self.assertEqual(res.status_code, 200)
         after = res.json()
-        self.assertEqual((after["result"]["original_value"], after["result"]["current_value"]), (18, 17))
-        self.assertEqual(self.finding(after, "CHK-REUSSITE-UNIQUE")["review"]["reason"],
-                         "Même réussite saisie deux fois.")
+        self.assertEqual((after["result"]["original_value"], after["result"]["current_value"]), (20, 19))
+        self.assertEqual(self.finding(after, "CHK-FICHE-UNIQUE")["review"]["reason"],
+                         "Même innovation saisie deux fois.")
 
-        reserve = self.finding(inv, "CHK-RESERVE-VITRINE")["id"]
-        after = self.review(reserve, "needs_info", "Passer voir la vitrine S-18.").json()
-        self.assertEqual(after["result"]["current_value"], 17)  # left to check: no change
+        badge = self.finding(inv, "CHK-NIVEAU-PERIODE")["id"]
+        after = self.review(badge, "needs_info", "Demander le niveau voulu.").json()
+        self.assertEqual(after["result"]["current_value"], 19)  # left to check: no change
         self.assertEqual(after["status"], "needs_attention")
 
         events = self.client.get(f"/api/investigations/{inv['id']}/history/").json()
@@ -101,22 +103,22 @@ class ApiTests(TestCase):
 
         listed = self.client.get("/api/investigations/").json()
         self.assertEqual(shape(listed), shape(mock("investigations.json")))
-        self.assertEqual((listed[0]["id"], listed[0]["reviewed"], listed[0]["findings"]), (inv["id"], 2, 4))
+        self.assertEqual((listed[0]["id"], listed[0]["reviewed"], listed[0]["findings"]), (inv["id"], 2, 5))
 
         [result] = self.client.get("/api/results/").json()
         self.assertEqual(shape(result), shape(mock("results.json")[0]))
-        self.assertEqual(result["value"], 17)
+        self.assertEqual(result["value"], 19)
         self.assertEqual(result["verification"]["investigation_id"], inv["id"])
 
     def test_replayed_scenario_does_not_change_the_app_number(self):
-        self.review(self.finding(self.start(), "CHK-REUSSITE-UNIQUE")["id"], "confirmed")
+        self.review(self.finding(self.start(), "CHK-FICHE-UNIQUE")["id"], "confirmed")
         self.start("propre")
         [result] = self.client.get("/api/results/").json()
-        self.assertEqual(result["value"], 17)
+        self.assertEqual(result["value"], 19)
 
     def test_results_before_any_check(self):
         [result] = self.client.get("/api/results/").json()
-        self.assertEqual((result["key"], result["value"], result["verification"]), (KEY, 18, None))
+        self.assertEqual((result["key"], result["value"], result["verification"]), (KEY, 20, None))
 
     def test_errors(self):
         self.assertEqual(self.post("/api/investigations/", {"result_key": "nope"}).json()["error"]["code"],
@@ -127,3 +129,17 @@ class ApiTests(TestCase):
         fid = self.start()["findings"][0]["id"]
         self.assertEqual(self.review(fid, "confirmed", " ").status_code, 400)
         self.assertEqual(self.review(fid, "pending", "x").status_code, 400)
+
+    def test_rules_find_nothing_in_the_real_museum(self):
+        """All 104 real fiches, salle by salle: PROOF must not invent problems."""
+        from collections import defaultdict
+
+        from detective import investigate
+        from proof.subject import FICHES, RESULT_KEY, RESULTS, RULES
+        salles = defaultdict(list)
+        for r in FICHES:
+            salles[r["fields"]["salle"]].append(r)
+        self.assertEqual(sorted(len(v) for v in salles.values()), [16, 17, 17, 17, 18, 19])
+        for salle, records in salles.items():
+            inv = investigate(records, RESULTS[RESULT_KEY], RULES[RESULT_KEY])
+            self.assertEqual(inv["findings"], [], salle)

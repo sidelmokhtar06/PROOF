@@ -1,58 +1,65 @@
 [
   {
     "id": "EV-001",
-    "at": "2026-12-03T16:01:02Z",
+    "at": "2026-12-03T17:06:33Z",
     "type": "investigation_started",
-    "message": "Verification of 'Réussites exposées · Salle Santé' started (data: complet).",
+    "message": "Verification of 'Nombre de fiches · Salle 1 — Médecine et santé humaine' started (data: complet).",
     "finding_id": null
   },
   {
     "id": "EV-002",
-    "at": "2026-12-03T16:01:02Z",
+    "at": "2026-12-03T17:06:33Z",
     "type": "checks_completed",
-    "message": "4 checks completed: 4 flagged.",
+    "message": "5 checks completed: 5 flagged.",
     "finding_id": null
   },
   {
     "id": "EV-003",
-    "at": "2026-12-03T16:01:02Z",
+    "at": "2026-12-03T17:06:33Z",
     "type": "finding_created",
-    "message": "Une réussite sans date ni source: MR-060 « Implant cochléaire régénératif » n'a ni année ni source. Elle occupe pourtant la vitrine S-16.",
+    "message": "Une fiche vide, publiée par erreur: M-19 « Nouvelle fiche » n'a ni date ni niveau de certitude. Elle est pourtant comptée dans la salle.",
     "finding_id": "INV-001-F-001"
   },
   {
     "id": "EV-004",
-    "at": "2026-12-03T16:01:02Z",
+    "at": "2026-12-03T17:06:33Z",
     "type": "finding_created",
-    "message": "La même réussite, inventoriée deux fois: MR-031 « Vaccin à ARN messager » et MR-047 « Vaccin ARN messager » ont le même titre à un mot près, la même année (2020) et la même source.",
+    "message": "La même innovation, publiée deux fois: M-07 « Thérapies géniques et première thérapie CRISPR autorisée » et M-18 « Thérapies géniques, première thérapie CRISPR autorisée » ont le même titre à la ponctuation près et les mêmes dates (2017 · 2019 · 2023) et les mêmes sources.",
     "finding_id": "INV-001-F-002"
   },
   {
     "id": "EV-005",
-    "at": "2026-12-03T16:01:02Z",
+    "at": "2026-12-03T17:06:33Z",
     "type": "finding_created",
-    "message": "Une date venue d'après le musée: MR-049 « Greffe de cornée imprimée en 3D » est datée de 2051. Le musée s'arrête en 2046.",
+    "message": "Une fiche venue d'après le musée: M-20 « Le premier hôpital martien » est datée de 2051. Le musée s'arrête en 2046.",
     "finding_id": "INV-001-F-003"
   },
   {
     "id": "EV-006",
-    "at": "2026-12-03T16:01:02Z",
+    "at": "2026-12-03T17:06:33Z",
     "type": "finding_created",
-    "message": "En réserve, mais dans une vitrine: MR-057 « Cœur artificiel autonome » a le statut « en réserve », mais elle occupe la vitrine S-18 depuis le 12/11/2046.",
+    "message": "Un futur présenté comme du présent: M-14 « L’hôpital intelligent et la prévention intégrée au quotidien » est dans la partie 2036–2046 de la salle, mais porte le niveau « Technologie existante ». Le musée réserve cette période à « Projection scientifique » ou « Scénario imaginé pour 2046 ».",
     "finding_id": "INV-001-F-004"
   },
   {
     "id": "EV-007",
-    "at": "2026-12-03T16:01:02Z",
-    "type": "finding_reviewed",
-    "message": "INV-001-F-002 confirmed by Régisseuse des collections: Même réussite, même année, même source : une seule fiche saisie deux fois.",
-    "finding_id": "INV-001-F-002"
+    "at": "2026-12-03T17:06:33Z",
+    "type": "finding_created",
+    "message": "Un fait « vérifié », sans aucune source: M-03 « CRISPR-Cas9, les ciseaux génétiques » porte le niveau « Fait historique vérifié », mais ne cite aucune source.",
+    "finding_id": "INV-001-F-005"
   },
   {
     "id": "EV-008",
-    "at": "2026-12-03T16:01:02Z",
+    "at": "2026-12-03T17:06:33Z",
+    "type": "finding_reviewed",
+    "message": "INV-001-F-002 confirmed by Régisseuse: Même innovation, mêmes dates, mêmes sources : une seule fiche saisie deux fois.",
+    "finding_id": "INV-001-F-002"
+  },
+  {
+    "id": "EV-009",
+    "at": "2026-12-03T17:06:33Z",
     "type": "result_recalculated",
-    "message": "Réussites exposées · Salle Santé: 18 → 17 réussites. 17 fiches comptées (statut « exposée », corrections confirmées appliquées)",
+    "message": "Nombre de fiches · Salle 1 — Médecine et santé humaine: 20 → 19 fiches. 19 fiches comptées (corrections confirmées appliquées)",
     "finding_id": "INV-001-F-002"
   }
 ]

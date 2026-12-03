@@ -2,68 +2,81 @@
 <html lang="fr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PROOF Nocturne</title>
+<title>PROOF · Museum of the Future</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600&display=swap">
 <script>
-if (new URLSearchParams(location.search).get('layout') === 'preview') {
+if (new URLSearchParams(location.search).get('layout') !== 'classic') {
   document.documentElement.classList.add('layout-preview');
 }
 </script>
 <style>
 /* Layout: an interactive film in six chapters, one scene on screen at a time; HUD on top, subtitles and the tool dock at the bottom.
    Identity: a museum at night under a forensic UV lamp. Paper index cards on a dark table; violet = the investigator's light and actions;
-   fluorescent orange = a clue; mint = verified. Single dark theme by choice. */
+   fluorescent orange = a clue; mint = verified. Single dark theme by choice.
+   Frame: PROOF is a wing of the national app "Museum of the Future" (2046). Its chrome follows the museum:
+   slate architecture, thin cyan grid lines, Sora, floating text links with key hints, ARIA-style subtitles,
+   a location plate bottom-left. PROOF's own door in the museum is the violet one. */
 :root{
   color-scheme:dark;
-  --night:#07060b; --ink:#0f0d16; --ink-2:#171420; --ink-3:#221e2d;
-  --line:rgba(236,230,255,.08); --line-2:rgba(236,230,255,.16);
-  --paper:#f1ede4; --paper-2:#aba5b7; --muted:#716b83;
-  --uv:#9a80ff; --uv-soft:rgba(154,128,255,.16); --uv-line:rgba(154,128,255,.55);
-  --fluo:#ff6b3d; --fluo-soft:rgba(255,107,61,.16); --ok:#7fe0b0; --ok-soft:rgba(127,224,176,.14);
-  --card:#ebe6da; --card-ink:#1c1925; --card-2:#5f5969; --hot:#ffd5c3; --hot-ink:#8a2a06;
-  --display:"Big Shoulders Display","Oswald","Arial Narrow",Impact,sans-serif;
-  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  /* graphite ramp, barely cool to sit inside the museum's slate */
+  --night:#0d0f12; --ink:#15181c; --ink-2:#1b1f24; --ink-3:#24292f;
+  --line:rgba(236,238,242,.07); --line-2:rgba(236,238,242,.12);
+  --paper:#ecebe6; --paper-2:#a4a7ac; --muted:#71757c;
+  --cy:#c9ccd1; --cy-line:rgba(236,238,242,.10);
+  /* one accent: the investigator's light, flat. Clue and verified are semantic and live on the cards */
+  --uv:#9282f0; --uv-soft:rgba(146,130,240,.14); --uv-line:rgba(146,130,240,.5);
+  --fluo:#ef7446; --fluo-soft:rgba(239,116,70,.12); --ok:#4cc38a; --ok-soft:rgba(76,195,138,.12);
+  --card:#ebe6da; --card-ink:#1c1925; --card-2:#5f5969; --hot:#ffd9c7; --hot-ink:#8a2a06;
+  --frame:"Sora",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:var(--frame); --sans:var(--frame);
   --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
-  --ease:cubic-bezier(.16,1,.3,1);
+  --ease:cubic-bezier(.22,1,.36,1);
   --hud:64px;
 }
 *{box-sizing:border-box}
-html,body{background:var(--night)}
+html{background:var(--night)}
+body{background:transparent}
+/* museum architecture behind every scene: ceiling light, cyan grid fading toward the centre */
+/* museum text link: tracked caps, short cyan underline, grey key hint */
+.tlink{display:inline-flex;align-items:baseline;gap:8px;min-height:32px;padding:6px 0 7px;border:0;background:linear-gradient(var(--cy),var(--cy)) left bottom/26px 1px no-repeat;color:var(--paper);font:500 11px/16px var(--frame);letter-spacing:.16em;text-transform:uppercase;text-decoration:none;cursor:pointer;transition:background-size .3s var(--ease),color .2s var(--ease)}
+@media (hover:hover){.tlink:hover{background-size:100% 1px}}
+.tlink[data-key]::after{content:attr(data-key);color:var(--muted);}
 body{margin:0;color:var(--paper);font:400 15px/22px var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0;overflow-x:hidden}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:80;background:var(--night)}
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--uv);outline-offset:3px}
 .ic{flex:none;display:block}
-.disp{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.01em;line-height:.92}
-.eyebrow{font:500 12px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--uv)}
+.disp{font-family:var(--display);font-weight:300;letter-spacing:.01em;line-height:.92}
+.eyebrow{font:400 12px/16px var(--mono);color:var(--muted)}
 .meta{font:400 12px/16px var(--mono);color:var(--muted)}
 [hidden]{display:none!important}
 
 /* HUD */
-.hud{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:var(--night);border-bottom:1px solid var(--line)}
-.hin{min-height:var(--hud);display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:8px}
-.brand{display:flex;align-items:center;gap:10px}
-.brand b{font:800 22px/1 var(--display);letter-spacing:.06em}
-.brand .case{font:400 12px/16px var(--mono);color:var(--muted)}
-.chap{list-style:none;margin:0 auto;padding:0;display:flex;gap:2px;flex-wrap:wrap}
-.chap button{height:32px;display:inline-flex;align-items:center;gap:8px;padding:0 10px;border:0;border-radius:8px;background:none;font-size:13px;color:var(--muted)}
-.chap button span{font:700 14px/1 var(--display);letter-spacing:.04em}
-.chap button:disabled{cursor:default;opacity:.55}
+.hud{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:linear-gradient(180deg,rgba(10,14,19,.97) 65%,rgba(10,14,19,0))}
+.hin{min-height:var(--hud);display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:14px 18px}
+.brand{display:grid;gap:4px}
+.brand b{font:400 22px/1.1 var(--frame);letter-spacing:-.005em;color:#fff}
+.brand .case{font:400 10px/14px var(--frame);letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+.brand .case em{font-style:normal;color:var(--paper-2)}
+.chap{list-style:none;margin:0 auto;padding:0;display:flex;gap:4px 14px;flex-wrap:wrap}
+.chap button{min-height:32px;display:inline-flex;align-items:baseline;gap:6px;padding:6px 0 7px;border:0;background:none;font:400 13px/16px var(--frame);color:var(--muted)}
+.chap button span{font:400 12px/16px var(--mono);}
+.chap button:disabled{cursor:default;opacity:.5}
 .chap button.done{color:var(--paper-2)}
-.chap button.done:hover{background:var(--ink-2);color:var(--paper)}
-.chap button.now{color:var(--paper);background:var(--ink-2)}
-.chap button.now span{color:var(--uv)}
+@media (hover:hover){.chap button.done:hover{color:var(--paper)}}
+.chap button.now{color:#fff;background:linear-gradient(var(--cy),var(--cy)) left bottom/26px 1px no-repeat}
+.chap button.now span{color:var(--cy)}
 @media (max-width:1100px){.chap button:not(.now) em{display:none}}
 .chap em{font-style:normal}
 .slots{display:flex;align-items:center;gap:6px}
-.slots .lab{font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:4px}
-.slot{width:34px;height:28px;border-radius:6px;border:1px dashed var(--line-2);background:none;font:500 11px/1 var(--mono);color:var(--muted);display:grid;place-items:center;transition:all .3s var(--ease)}
-.slot.found{border:1px solid var(--fluo);color:var(--fluo);background:var(--fluo-soft)}
+.slots .lab{font:400 13px/1 var(--frame);color:var(--muted);margin-right:4px}
+.slot{width:32px;height:28px;border-radius:6px;border:1px solid var(--line-2);background:none;font:400 12px/1 var(--mono);color:var(--muted);display:grid;place-items:center;transition:all .3s var(--ease)}
+.slot.found{border-color:rgba(239,116,70,.45);color:var(--fluo);background:none}
 .slot.confirmed,.slot.rejected,.slot.needs_info{border:1px solid var(--uv-line);color:var(--uv);background:var(--uv-soft)}
 .slot.pop{animation:pop .6s var(--ease)}
 @keyframes pop{0%{transform:scale(1.6)}100%{transform:scale(1)}}
@@ -81,9 +94,12 @@ button{cursor:pointer}
 .ambience-panel input{width:100%;accent-color:var(--uv)}
 .ambience-panel small{color:var(--muted);font-size:11px;line-height:16px}
 .ambience-panel a{color:var(--paper-2)}
-.ctl{height:32px;display:inline-flex;align-items:center;gap:8px;padding:0 10px;border-radius:8px;border:1px solid var(--line-2);background:var(--ink);font-size:13px;color:var(--paper-2);transition:background-color .15s var(--ease),color .15s var(--ease)}
-.ctl:hover{background:var(--ink-2);color:var(--paper)}
-select.ctl{appearance:none;padding-right:26px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 13px) 50%,calc(100% - 8px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.ctl{min-height:32px;display:inline-flex;align-items:center;gap:7px;padding:6px 0 7px;border:0;border-radius:0;background:linear-gradient(var(--cy),var(--cy)) left bottom/22px 1px no-repeat;font:500 11px/16px var(--frame);color:var(--paper);transition:background-size .3s var(--ease),color .15s var(--ease)}
+@media (hover:hover){.ctl:hover{background-size:100% 1px;color:#fff}}
+.ctl[aria-pressed="false"]{color:var(--muted)}
+.hctl .utility-items{gap:8px 20px}
+.ambience-panel .ctl{background:var(--ink-2);border-radius:8px;padding-inline:12px}
+select.ctl{appearance:none;padding-right:18px;background-color:transparent;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 13px) 50%,calc(100% - 8px) 50%;background-size:5px 5px;background-repeat:no-repeat}
 select.ctl option{background:var(--ink)}
 
 /* Reversible compact HUD preview: open the page with ?layout=preview. */
@@ -93,13 +109,14 @@ select.ctl option{background:var(--ink)}
 .layout-preview .slots{grid-area:slots;justify-content:flex-end}
 .layout-preview .hctl{grid-area:tools;justify-content:flex-end}
 .layout-preview .utility-menu{position:relative;display:block}
-.layout-preview .utility-menu>summary{height:44px;display:inline-flex;align-items:center;gap:12px;padding:0 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--ink);color:var(--paper-2);font-size:14px;cursor:pointer;list-style:none}
+.layout-preview .utility-menu>summary{min-height:44px;display:inline-flex;align-items:center;gap:10px;padding:0;border:0;background:linear-gradient(var(--cy),var(--cy)) left calc(100% - 8px)/22px 1px no-repeat;color:var(--paper);font:400 13px/16px var(--frame);cursor:pointer;list-style:none}
 .layout-preview .utility-menu>summary::-webkit-details-marker{display:none}
 .layout-preview .utility-menu>summary::after{content:"";width:7px;height:7px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg) translateY(-2px)}
-.layout-preview .utility-menu>summary:hover{background:var(--ink-2);color:var(--paper)}
+@media (hover:hover){.layout-preview .utility-menu>summary:hover{color:#fff}}
 .layout-preview .utility-items{display:none}
 .layout-preview .utility-menu[open] .utility-items{position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:min(280px,calc(100vw - 32px));display:grid;gap:8px;padding:10px;border:1px solid var(--line-2);border-radius:12px;background:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.65)}
-.layout-preview .utility-items .ctl{width:100%;min-height:44px;justify-content:flex-start}
+.layout-preview .utility-items .ctl{width:100%;min-height:44px;justify-content:flex-start;background-position:left calc(100% - 8px)}
+.layout-preview .utility-items .to-museum{display:inline-flex}
 .layout-preview .utility-items select.ctl{padding-right:30px}
 .layout-preview .open{gap:16px}
 .layout-preview .oq{order:1;font-size:clamp(30px,3.8vw,46px)}
@@ -129,55 +146,53 @@ select.ctl option{background:var(--ink)}
 
 /* scenes */
 .scene{display:none;min-height:calc(100dvh - var(--hud) - env(safe-area-inset-top,0px));padding-block:40px 200px;max-width:1360px;margin:0 auto}
-.scene.on{display:block;animation:sceneIn 1s var(--ease)}
-@keyframes sceneIn{from{opacity:0;transform:scale(1.012)}}
-.btn{height:48px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 22px;border-radius:10px;border:0;background:var(--paper);color:var(--night);font:500 15px/1 var(--sans);white-space:nowrap;transition:transform .15s var(--ease),background-color .15s var(--ease)}
-.btn:hover{background:#fff}
+.scene.on{display:block;animation:sceneIn .45s var(--ease)}
+@keyframes sceneIn{from{opacity:0;transform:translateY(8px)}}
+.btn{height:44px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0 22px;border-radius:10px;border:0;background:var(--paper);color:var(--night);font:500 15px/1 var(--sans);white-space:nowrap;transition:transform .15s var(--ease),background-color .15s var(--ease)}
+@media (hover:hover){.btn:hover{background:#fff}}
 .btn:active{transform:scale(.98)}
 .btn.ghost{background:none;color:var(--paper);border:1px solid var(--line-2)}
-.btn.ghost:hover{background:var(--ink-2)}
-.btn.uv{background:var(--uv);color:#0b0717}
-.btn.uv:hover{background:#ab95ff}
-.btn.glow{animation:call 1.6s var(--ease) 3}
-@keyframes call{50%{box-shadow:0 0 0 6px var(--uv-soft),0 0 40px rgba(154,128,255,.45)}}
+@media (hover:hover){.btn.ghost:hover{background:var(--ink-2)}}
+.btn.uv{background:var(--paper);color:var(--night)}
+@media (hover:hover){.btn.uv:hover{background:#fff}}
+.btn.glow{box-shadow:0 0 0 1px var(--uv-line)}
 .acts{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 
 /* I. ouverture */
 .open{display:grid;justify-items:center;text-align:center;gap:28px;position:relative;padding-top:8px}
-.open::before{content:"";position:absolute;top:-120px;left:50%;width:min(1100px,140vw);height:900px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(241,237,228,.11),rgba(154,128,255,.04) 55%,transparent);pointer-events:none}
 .olines{display:flex;gap:8px 28px;flex-wrap:wrap;justify-content:center;position:relative}
-.olines span{font:500 12px/16px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--paper-2);opacity:0;animation:rise .9s var(--ease) forwards}
+.olines span{font:500 12px/16px var(--mono);color:var(--paper-2);opacity:0;animation:rise .9s var(--ease) forwards}
 .olines span:nth-child(2){animation-delay:.35s}.olines span:nth-child(3){animation-delay:.7s}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .cartel{position:relative;background:var(--card);color:var(--card-ink);border-radius:4px;padding:28px 32px 24px;text-align:left;width:min(440px,100%);box-shadow:0 50px 100px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.4) inset;opacity:0;animation:rise 1.2s var(--ease) .9s forwards}
 .cartel .rl{width:32px;height:3px;background:var(--card-ink);margin-bottom:16px}
 .cartel h3{margin:0;font:600 20px/26px var(--sans)}
 .cartel .cs{font-size:13px;color:var(--card-2);margin-top:2px}
-.bignum{font:800 clamp(150px,22vw,250px)/.82 var(--display);letter-spacing:-.01em;margin:18px 0 4px}
+.bignum{font:400 clamp(150px,22vw,250px)/1.06 var(--display);letter-spacing:-.01em;margin:18px 0 4px}
 .bignum.develop{animation:develop 1.8s var(--ease) 1.2s both, fade 1.3s steps(1) 4s 1}
 @keyframes develop{from{opacity:0;filter:blur(18px)}to{opacity:1;filter:blur(0)}}
 @keyframes fade{0%{opacity:1}12%{opacity:.25;transform:translateX(4px)}18%{opacity:.9;transform:none}34%{opacity:.35;filter:blur(3px)}42%{opacity:1;filter:none}}
 .cartel .unit{font:500 15px/20px var(--sans);color:var(--card-2)}
 .cartel .nv{margin-top:18px;display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px dashed #a8a194;border-radius:6px;font-size:12px;color:var(--card-2)}
-.oq{position:relative;font:800 clamp(30px,4.4vw,54px)/1 var(--display);text-transform:uppercase;letter-spacing:.01em;max-width:18ch;margin:0;text-wrap:balance;opacity:0;animation:rise 1s var(--ease) 2.4s forwards}
+.oq{position:relative;font:400 clamp(30px,4.4vw,54px)/1 var(--display);letter-spacing:.01em;max-width:18ch;margin:0;text-wrap:balance;opacity:0;animation:rise 1s var(--ease) 2.4s forwards}
 .oq em{font-style:normal;color:var(--uv)}
 .open .acts{justify-content:center;opacity:0;animation:rise .9s var(--ease) 2.9s forwards}
-.obrand{font:500 12px/16px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.obrand{font:500 12px/16px var(--mono);color:var(--muted)}
 
 /* II. l'affaire */
 .case2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:48px;align-items:center}
 @media (max-width:980px){.case2{grid-template-columns:minmax(0,1fr)}}
-.h2{margin:12px 0 0;font:800 clamp(44px,6vw,84px)/.9 var(--display);text-transform:uppercase;text-wrap:balance}
+.h2{margin:12px 0 0;font:400 clamp(36px,4.2vw,56px)/1.06 var(--display);letter-spacing:-.025em;text-wrap:balance}
 .beats{list-style:none;margin:28px 0 32px;padding:0;display:grid;gap:14px}
 .beats li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:baseline;font-size:17px;line-height:25px;color:var(--paper-2);opacity:.18;transition:opacity .6s var(--ease),color .6s var(--ease)}
-.beats li b{font:800 28px/1 var(--display);color:var(--muted)}
+.beats li b{font:400 28px/1 var(--display);color:var(--muted)}
 .beats li.on{opacity:1;color:var(--paper)}
-.beats li.on b{color:var(--uv)}
+.beats li.on b{color:var(--paper)}
 #diag{width:100%;height:auto;display:block}
 .mc{fill:var(--card);opacity:0;transition:opacity .4s var(--ease),transform .9s var(--ease),fill .5s var(--ease)}
 .s1 .mc{opacity:1}
 .s2 .mc.nc{transform:translateY(96px);opacity:.3}
-.dl{fill:var(--paper-2);font:500 12px var(--mono);letter-spacing:.06em;opacity:0;transition:opacity .6s var(--ease) .3s}
+.dl{fill:var(--paper-2);font:500 12px var(--mono);opacity:0;transition:opacity .6s var(--ease) .3s}
 .s1 .dl.l1,.s2 .dl.l2,.s3 .dl.l3{opacity:1}
 .dl.l3{fill:var(--uv)}
 .draw{fill:none;stroke:var(--paper-2);stroke-width:1.5;stroke-dasharray:160;stroke-dashoffset:160;transition:stroke-dashoffset .9s var(--ease) .4s}
@@ -186,12 +201,12 @@ select.ctl option{background:var(--ink)}
 .rn{opacity:0;transition:opacity .6s var(--ease) .6s}
 .s2 .rn{opacity:1}
 .rn text{fill:var(--paper)}
-.rn .t1{font:500 11px var(--mono);fill:var(--muted);letter-spacing:.06em}
+.rn .t1{font:500 11px var(--mono);fill:var(--muted);}
 .rn .t2{font:500 14px var(--sans)}
 .res{opacity:0;transition:opacity .8s var(--ease) 1s}
 .s2 .res{opacity:1}
-.res .n{font:800 92px var(--display);fill:var(--paper)}
-.res .u{font:500 12px var(--mono);fill:var(--muted);letter-spacing:.06em}
+.res .n{font:400 92px var(--display);fill:var(--paper)}
+.res .u{font:500 12px var(--mono);fill:var(--muted);}
 
 /* III. la salle */
 .roomhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px 32px;flex-wrap:wrap}
@@ -206,47 +221,50 @@ select.ctl option{background:var(--ink)}
 .c-st{font:400 11px/14px var(--sans);color:var(--card-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c-ti{font:500 13px/17px var(--sans);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .c-bot{display:flex;gap:8px;align-items:baseline;min-width:0}
-.c-yr{font:800 24px/1 var(--display)}
+.c-yr{font:400 24px/1 var(--display);white-space:nowrap;flex-shrink:0}
 .c-src{font:400 11px/14px var(--sans);color:var(--card-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.c-vit{display:none;font:500 11px/14px var(--mono);color:var(--card-2)}
+.c-vit{display:none;font:500 11px/14px var(--mono);color:var(--card-2);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card.compact .c-src{display:none}
 .card.out{filter:brightness(.42) saturate(.5)}
-.card.found{box-shadow:0 0 0 2px var(--fluo),0 0 34px rgba(255,107,61,.5),0 14px 28px rgba(0,0,0,.5)}
+.card.found{box-shadow:0 0 0 2px var(--fluo),0 14px 28px rgba(0,0,0,.5)}
 .c-flag{position:absolute;right:8px;top:8px;padding:1px 6px;border-radius:4px;background:var(--fluo);color:#1a0700;font:600 10px/16px var(--mono);display:none}
 .card.found .c-flag{display:block}
 .card.found .c-st{visibility:hidden}
-.c-stamp{position:absolute;right:6px;bottom:8px;padding:0 6px;border:2px solid var(--uv);border-radius:4px;color:#5b3fe0;font:800 14px/18px var(--display);text-transform:uppercase;letter-spacing:.04em;transform:rotate(-9deg);display:none;background:rgba(235,230,218,.7)}
+.c-stamp{position:absolute;right:6px;bottom:8px;padding:0 6px;border:2px solid var(--uv);border-radius:4px;color:#5b3fe0;font:400 14px/18px var(--display);transform:rotate(-9deg);display:none;background:rgba(235,230,218,.7)}
 .card.decided .c-stamp{display:block}
 .card.mini{padding:7px 9px}
 .card.mini .c-ti,.card.mini .c-src,.card.mini .c-st{display:none}
 .card.mini .c-yr{font-size:18px}
 .card.mini .c-vit{display:inline}
 .card.mini .c-flag{right:5px;top:5px}
-.card.sel{box-shadow:0 0 0 3px var(--uv),0 0 30px rgba(154,128,255,.5),0 14px 28px rgba(0,0,0,.5)}
+.card.sel{box-shadow:0 0 0 2px var(--uv),0 14px 28px rgba(0,0,0,.5)}
 .card.drop{box-shadow:0 0 0 3px var(--uv),0 0 0 8px var(--uv-soft)}
 .card.lift{z-index:20;transition:width .9s var(--ease),height .9s var(--ease);cursor:grabbing}
 .card.ping{animation:ping 1s var(--ease) 3}
-@keyframes ping{50%{box-shadow:0 0 0 5px var(--uv),0 0 50px rgba(154,128,255,.7),0 14px 28px rgba(0,0,0,.5)}}
+@keyframes ping{50%{box-shadow:0 0 0 3px var(--uv),0 14px 28px rgba(0,0,0,.5)}}
 .table.compare .card{cursor:grab;touch-action:none}
 .table:not(.lamp):not(.compare) .card,.table.lamp .card{cursor:inherit}
 .table.chrono .card{cursor:pointer}
 .uv-reveal{position:absolute;inset:0;pointer-events:none;display:none;-webkit-mask-image:radial-gradient(circle 150px at var(--lx,-600px) var(--ly,-600px),#000 45%,transparent 100%);mask-image:radial-gradient(circle 150px at var(--lx,-600px) var(--ly,-600px),#000 45%,transparent 100%)}
 .table.lamp .uv-reveal{display:block}
+.table.lamp .card{touch-action:none}
+.card{-webkit-tap-highlight-color:transparent}
 .uvt{position:absolute;inset:0;background:rgba(110,84,255,.34)}
-.uvm{position:absolute;padding:1px 7px;border:2px solid currentColor;border-radius:4px;font:800 15px/20px var(--display);text-transform:uppercase;letter-spacing:.05em;transform:rotate(-6deg);white-space:nowrap}
+.uvm{position:absolute;padding:1px 7px;border:2px solid currentColor;border-radius:4px;font:400 15px/20px var(--display);transform:rotate(-6deg);white-space:nowrap}
 .uvm.bad{color:#ff7a3c;text-shadow:0 0 10px rgba(255,107,61,.9);box-shadow:0 0 14px rgba(255,107,61,.6)}
 .uvm.good{color:#f3efff;text-shadow:0 0 10px rgba(180,160,255,.95);right:10px;bottom:10px;font-size:13px}
-.fog{position:absolute;inset:-24px;pointer-events:none;display:none;border-radius:16px;background:radial-gradient(circle 172px at calc(var(--fx,50%) + 24px) calc(var(--fy,40%) + 24px),transparent 96%,rgba(154,128,255,.55) 98%,transparent 100%),radial-gradient(circle 170px at calc(var(--fx,50%) + 24px) calc(var(--fy,40%) + 24px),rgba(7,6,11,0) 0,rgba(7,6,11,0) 50%,rgba(7,6,11,.9) 100%)}
+.fog{position:absolute;inset:-24px;pointer-events:none;display:none;border-radius:16px;background:radial-gradient(circle 172px at calc(var(--fx,50%) + 24px) calc(var(--fy,40%) + 24px),transparent 96%,rgba(154,128,255,.55) 98%,transparent 100%),radial-gradient(circle 170px at calc(var(--fx,50%) + 24px) calc(var(--fy,40%) + 24px),rgba(13,15,18,0) 0,rgba(13,15,18,0) 50%,rgba(13,15,18,.9) 100%)}
 .table.lamp .fog{display:block}
 .tl{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .6s var(--ease)}
 .table.chrono .tl{opacity:1}
 .tl .ln{position:absolute;left:0;right:0;border-radius:6px;background:rgba(236,230,255,.025)}
 .tl .lnl{position:absolute;left:12px;display:grid;gap:2px}
-.tl .lnl b{font:800 20px/1 var(--display);text-transform:uppercase;color:var(--paper)}
+.tl .lnl b{font:400 20px/1 var(--display);color:var(--paper)}
 .tl .lnl span{font:400 11px/14px var(--mono);color:var(--muted)}
 .tl .period{position:absolute;border-left:1px dashed var(--uv-line);background:rgba(154,128,255,.04)}
+.tl .nowl{position:absolute;border-left:1px dashed var(--muted);opacity:.6}
 .tl .outz{position:absolute;right:0;background:repeating-linear-gradient(135deg,rgba(255,107,61,.09) 0 6px,transparent 6px 12px);border-left:2px solid var(--fluo)}
-.tl .tlab{position:absolute;font:500 11px/14px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.tl .tlab{position:absolute;font:500 11px/14px var(--mono);white-space:nowrap}
 .tl .axis{position:absolute;height:1px;background:var(--paper-2)}
 .tl .tick{position:absolute;font:500 12px/14px var(--mono);color:var(--paper-2);transform:translateX(-50%)}
 .tl .tick::before{content:"";position:absolute;left:50%;top:-10px;width:1px;height:6px;background:var(--paper-2)}
@@ -256,8 +274,8 @@ select.ctl option{background:var(--ink)}
 .dock-on .dock{display:flex}
 .tools{display:flex;gap:4px;flex-wrap:wrap}
 .tool{height:44px;display:inline-flex;align-items:center;gap:10px;padding:0 14px;border-radius:10px;border:0;background:none;color:var(--paper-2);font-size:14px;transition:background-color .15s var(--ease),color .15s var(--ease)}
-.tool:hover{color:var(--paper);background:var(--ink-2)}
-.tool[aria-pressed="true"]{background:var(--ink-3);color:var(--paper);box-shadow:inset 0 0 0 1px var(--uv-line)}
+@media (hover:hover){.tool:hover{color:var(--paper);background:var(--ink-2)}}
+.tool[aria-pressed="true"]{background:var(--ink-3);color:var(--paper);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
 .tool[aria-pressed="true"] .ic{color:var(--uv)}
 .tool b{font:500 11px/1 var(--mono);color:var(--muted)}
 .tool b.all{color:var(--ok)}
@@ -267,35 +285,44 @@ select.ctl option{background:var(--ink)}
 .sub{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:44;width:min(820px,calc(100% - 32px));display:flex;justify-content:center;pointer-events:none}
 .dock-on .sub{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 @media (max-width:760px){.dock-on .sub{bottom:calc(156px + env(safe-area-inset-bottom,0px))}}
-.subin{pointer-events:auto;display:inline-grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 16px;border-radius:10px;background:rgba(7,6,11,.86);border:1px solid var(--line);cursor:pointer;max-width:100%}
-.who{display:inline-flex;align-items:center;gap:8px;font:500 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--uv)}
+.subin{pointer-events:auto;display:inline-grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:baseline;padding:10px 20px;border-radius:999px;background:rgba(10,14,19,.84);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:14px;cursor:pointer;max-width:100%}
+.who{display:inline-flex;align-items:center;gap:8px;font:500 9px/1 var(--frame);color:var(--uv)}
 .bars{display:inline-flex;gap:2px;align-items:center;height:12px}
 .bars i{width:2px;height:3px;border-radius:1px;background:var(--uv)}
 .talking .bars i{animation:bar .4s var(--ease) infinite alternate}
 .talking .bars i:nth-child(2){animation-delay:.1s}.talking .bars i:nth-child(3){animation-delay:.2s}
 @keyframes bar{to{height:12px}}
-.subline{font-size:17px;line-height:25px;text-align:left}
+.subline{font:400 clamp(16px,1.5vw,20px)/1.45 var(--frame);color:var(--paper);text-align:left;text-wrap:balance;text-shadow:0 2px 14px rgba(0,0,0,.95)}
+.sub:has(.subline:empty){display:none}
+
+/* location plate (bottom-left) and way back to the museum (bottom-right), as in the national app */
+.plate,.back{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:43;display:none}
+.plate{left:max(24px,env(safe-area-inset-left,0px));padding:2px 0 2px 16px;border-left:1px solid var(--cy);max-width:280px}
+.plate b{display:block;font:400 22px/1.2 var(--frame);color:#fff}
+.plate span{display:block;margin-top:6px;font:400 10px/14px var(--frame);color:var(--muted)}
+.back{right:max(24px,env(safe-area-inset-right,0px))}
+@media (min-width:1280px){.g-plate{display:block}}
 
 /* interstitial + clue banner + overlays */
 .inter{position:fixed;inset:0;z-index:70;background:var(--night);display:grid;place-items:center;text-align:center;cursor:pointer}
 .inter div{display:grid;gap:10px;justify-items:center}
-.inter span{font:800 30px/1 var(--display);color:var(--uv);letter-spacing:.1em}
-.inter b{font:800 clamp(64px,11vw,150px)/.85 var(--display);text-transform:uppercase;font-weight:800}
+.inter span{font:400 30px/1 var(--display);color:var(--uv);}
+.inter b{font:400 clamp(64px,11vw,150px)/1.06 var(--display);font-weight:400}
 .inter.play div{animation:title 1.5s var(--ease) both}
-@keyframes title{0%{opacity:0;letter-spacing:.12em;filter:blur(8px)}30%{opacity:1;letter-spacing:.02em;filter:none}80%{opacity:1}100%{opacity:0}}
-.clue{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);z-index:66;cursor:pointer;background:rgba(7,6,11,.95);border-block:1px solid var(--fluo);padding:36px max(24px,env(safe-area-inset-left,0px));animation:clueIn .7s var(--ease)}
+@keyframes title{0%{opacity:0;filter:blur(8px)}30%{opacity:1;letter-spacing:.02em;filter:none}80%{opacity:1}100%{opacity:0}}
+.clue{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);z-index:66;cursor:pointer;background:rgba(13,15,18,.97);border-block:1px solid var(--line-2);padding:36px max(24px,env(safe-area-inset-left,0px));animation:clueIn .7s var(--ease)}
 @keyframes clueIn{from{opacity:0;transform:translate(8%,-50%)}}
 .clue .in{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 40px;align-items:center}
 @media (max-width:760px){.clue .in{grid-template-columns:minmax(0,1fr)}}
-.clue .n{font:800 clamp(72px,11vw,150px)/.8 var(--display);color:var(--fluo);text-shadow:0 0 40px rgba(255,107,61,.5)}
-.clue .n small{font-size:.32em;color:var(--paper-2);text-shadow:none;letter-spacing:.04em}
-.clue .k{font:500 12px/16px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--fluo)}
-.clue h3{margin:6px 0 0;font:800 clamp(30px,4vw,48px)/.95 var(--display);text-transform:uppercase}
+.clue .n{font:300 clamp(72px,11vw,150px)/1.06 var(--display);color:var(--fluo)}
+.clue .n small{font-size:.32em;color:var(--paper-2);}
+.clue .k{font:500 12px/16px var(--mono);color:var(--fluo)}
+.clue h3{margin:6px 0 0;font:400 clamp(30px,4vw,48px)/1.06 var(--display)}
 .clue p{margin:10px 0 0;color:var(--paper-2);font-size:16px;line-height:24px;max-width:62ch}
 .clue .go{margin-top:12px;font:400 12px/16px var(--mono);color:var(--muted)}
-.overlay{position:fixed;inset:0;z-index:62;background:rgba(7,6,11,.95);overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 40px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 40px) max(16px,env(safe-area-inset-left,0px))}
+.overlay{position:fixed;inset:0;z-index:62;background:rgba(13,15,18,.95);overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 40px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 40px) max(16px,env(safe-area-inset-left,0px))}
 .cf{max-width:1000px;margin:0 auto;display:grid;gap:24px}
-.cf .h2{font-size:clamp(40px,6vw,76px)}
+.cf .h2{font-size:clamp(32px,4vw,52px)}
 .cf .h2.dup{color:var(--fluo)}
 .cfg{display:grid;grid-template-columns:110px minmax(0,1fr) 48px minmax(0,1fr);gap:0;border-radius:8px;overflow:hidden}
 @media (max-width:640px){.cfg{grid-template-columns:72px minmax(0,1fr) 28px minmax(0,1fr)}}
@@ -305,8 +332,8 @@ select.ctl option{background:var(--ink)}
 .cfg .b{animation-name:slideR}
 .cfg .hd{font:500 12px var(--mono);color:var(--card-2)}
 .cfg .same{background:var(--hot);color:var(--hot-ink)}
-.cfg .eq{background:var(--ink);display:grid;place-items:center;font:800 24px/1 var(--display);color:var(--muted);border-bottom-color:var(--line)}
-.cfg .eq.same{color:var(--fluo);background:var(--ink);text-shadow:0 0 14px rgba(255,107,61,.7)}
+.cfg .eq{background:var(--ink);display:grid;place-items:center;font:400 24px/1 var(--display);color:var(--muted);border-bottom-color:var(--line)}
+.cfg .eq.same{color:var(--fluo);background:var(--ink)}
 @keyframes slideL{from{opacity:0;transform:translateX(-40px)}}
 @keyframes slideR{from{opacity:0;transform:translateX(40px)}}
 .cf p{margin:0;color:var(--paper-2);font-size:16px;line-height:24px;max-width:70ch}
@@ -314,7 +341,7 @@ select.ctl option{background:var(--ink)}
 .drawer{position:fixed;top:0;right:0;bottom:0;z-index:68;width:min(460px,100%);background:var(--ink);border-left:1px solid var(--line-2);display:grid;grid-template-rows:auto minmax(0,1fr);padding:calc(env(safe-area-inset-top,0px) + 16px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 16px) 20px;animation:drawer .5s var(--ease)}
 @keyframes drawer{from{transform:translateX(40px);opacity:0}}
 .drawer .dh{display:flex;justify-content:space-between;align-items:center;padding-bottom:16px}
-.drawer .dh b{font:800 26px/1 var(--display);text-transform:uppercase}
+.drawer .dh b{font:400 26px/1 var(--display)}
 .log{list-style:none;margin:0;padding:0;overflow-y:auto;display:grid;align-content:start}
 .log li{display:grid;grid-template-columns:64px 12px minmax(0,1fr);gap:12px;position:relative;padding-bottom:16px;font-size:13px;line-height:19px;color:var(--paper-2)}
 .log li:not(:last-child)::after{content:"";position:absolute;left:81px;top:14px;bottom:0;width:1px;background:var(--line-2)}
@@ -327,34 +354,34 @@ select.ctl option{background:var(--ink)}
 
 /* IV. reconstitution */
 .recon{display:grid;justify-items:center;text-align:center;gap:20px}
-.rlab{font:500 13px/18px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--paper-2);min-height:18px}
+.rlab{font:500 13px/18px var(--mono);color:var(--paper-2);min-height:18px}
 .odo{display:inline-flex;height:1em;overflow:hidden;font-variant-numeric:tabular-nums}
 .odo .col{display:flex;flex-direction:column;transition:transform 1s var(--ease)}
 .odo .col span{height:1em;display:block;line-height:1}
-.rnum{font:800 clamp(160px,26vw,300px)/1 var(--display)}
-.rnum.fluo{color:var(--fluo);text-shadow:0 0 60px rgba(255,107,61,.35)}
+.rnum{font:300 clamp(160px,26vw,300px)/1 var(--display)}
+.rnum.fluo{color:var(--fluo)}
 .rtags{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.rtag{display:grid;gap:2px;padding:10px 14px;border-radius:8px;border:1px dashed var(--line-2);text-align:left;min-width:150px;opacity:.35;transition:all .5s var(--ease)}
-.rtag.on{opacity:1;border:1px solid var(--fluo);background:var(--fluo-soft)}
+.rtag{display:grid;gap:4px;padding:12px 16px;border-radius:12px;border:1px solid var(--line);background:var(--ink);text-align:left;min-width:150px;opacity:.35;transition:all .5s var(--ease)}
+.rtag.on{opacity:1;border-color:var(--line-2);background:var(--ink-2)}
 .rtag span{font:500 11px/14px var(--mono);color:var(--paper-2)}
-.rtag b{font:800 26px/1 var(--display);color:var(--fluo)}
+.rtag b{font:400 26px/1 var(--display);color:var(--fluo)}
 .rtag em{font-style:normal;font-size:13px;line-height:17px}
 #ruler{width:min(720px,100%);height:auto;display:block;opacity:0;transition:opacity .8s var(--ease)}
 #ruler.on{opacity:1}
 .ru-base{stroke:var(--paper-2)}
 .ru-t{fill:var(--paper-2);font:500 13px var(--mono)}
 .ru-br{fill:var(--uv-soft);stroke:var(--uv)}
-.ru-bl{fill:var(--uv);font:500 11px var(--mono);letter-spacing:.08em}
+.ru-bl{fill:var(--uv);font:500 11px var(--mono);}
 .ru-m{fill:var(--paper)}
 .ru-m2{fill:var(--fluo)}
 .ru-ml{fill:var(--paper);font:500 11px var(--mono)}
 .ru-ml2{fill:var(--fluo);font:500 11px var(--mono)}
-.rtext{margin:0;font:800 clamp(28px,3.6vw,46px)/1 var(--display);text-transform:uppercase;max-width:22ch;text-wrap:balance;min-height:1em}
+.rtext{margin:0;font:400 clamp(28px,3.6vw,46px)/1 var(--display);max-width:22ch;text-wrap:balance;min-height:1em}
 
 /* V. verdict */
 .vtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}
 .vtab{display:grid;gap:2px;text-align:left;padding:8px 14px;border-radius:8px;border:1px solid var(--line-2);background:none;min-width:120px}
-.vtab b{font:800 20px/1 var(--display)}
+.vtab b{font:400 20px/1 var(--display)}
 .vtab span{font-size:12px;color:var(--muted)}
 .vtab.on{border-color:var(--uv);background:var(--uv-soft)}
 .vtab.confirmed span,.vtab.rejected span,.vtab.needs_info span{color:var(--uv)}
@@ -371,25 +398,25 @@ select.ctl option{background:var(--ink)}
 .evc .row .k{font:400 12px/20px var(--mono);color:var(--card-2)}
 .evc .row.hot{background:var(--hot);color:var(--hot-ink);border-radius:3px}
 .evc .row.hot .k{color:var(--hot-ink)}
-.bigst{position:absolute;left:50%;top:46%;padding:4px 22px;border:5px solid var(--uv);border-radius:8px;color:var(--uv);font:800 clamp(44px,6vw,76px)/1.05 var(--display);text-transform:uppercase;letter-spacing:.04em;transform:translate(-50%,-50%) rotate(-11deg);pointer-events:none;background:rgba(7,6,11,.2);text-shadow:0 0 30px rgba(154,128,255,.4);animation:slam .45s cubic-bezier(.2,1.6,.4,1) both;white-space:nowrap}
+.bigst{position:absolute;left:50%;top:46%;padding:4px 22px;border:5px solid var(--uv);border-radius:8px;color:var(--uv);font:400 clamp(44px,6vw,76px)/1.05 var(--display);transform:translate(-50%,-50%) rotate(-11deg);pointer-events:none;background:rgba(13,15,18,.2);animation:slam .45s cubic-bezier(.2,1.6,.4,1) both;white-space:nowrap}
 @keyframes slam{from{opacity:0;transform:translate(-50%,-50%) rotate(-11deg) scale(2.2)}}
 .vp{display:grid;gap:18px}
-.vp .h2{font-size:clamp(36px,4.4vw,60px)}
+.vp .h2{font-size:clamp(30px,3.2vw,44px)}
 .vp p{margin:0;color:var(--paper-2);font-size:16px;line-height:24px}
 .vp p b{color:var(--paper);font-weight:500}
 .impact{display:flex;align-items:baseline;gap:12px}
-.impact b{font:800 64px/1 var(--display);color:var(--fluo)}
+.impact b{font:400 64px/1 var(--display);color:var(--fluo)}
 .impact span{color:var(--paper-2)}
 .opts{display:flex;gap:8px;flex-wrap:wrap}
 .opts button{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line-2);background:var(--ink);font-size:14px;transition:all .15s var(--ease)}
-.opts button:hover{background:var(--ink-2)}
+@media (hover:hover){.opts button:hover{background:var(--ink-2)}}
 .opts button[aria-pressed="true"]{border-color:var(--uv);background:var(--uv-soft);color:var(--paper)}
 .sugg{display:flex;gap:8px;flex-wrap:wrap}
 .sugg .meta{flex-basis:100%}
-.sugg button{padding:6px 10px;border-radius:8px;border:1px dashed var(--line-2);background:none;font-size:13px;line-height:18px;color:var(--paper-2);text-align:left}
-.sugg button:hover{color:var(--paper);background:var(--ink-2)}
+.sugg button{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:none;font-size:13px;line-height:18px;color:var(--paper-2);text-align:left}
+@media (hover:hover){.sugg button:hover{color:var(--paper);background:var(--ink-2)}}
 .fld{display:grid;gap:6px}
-.fld label{font:500 11px/14px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fld label{font:500 11px/14px var(--mono);color:var(--muted)}
 .field-help{color:var(--muted);font-size:13px;line-height:19px}
 textarea,.inp{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--ink);font-size:15px;line-height:22px;resize:vertical}
 .inp{height:40px;padding:0 12px}
@@ -400,25 +427,25 @@ textarea:focus,.inp:focus{outline:none;border-color:var(--uv-line)}
 .hold.holding .fill{transform:scaleX(1);transition:transform .8s linear}
 .hold span:last-child{position:relative}
 .decided{display:grid;gap:10px;padding:16px;border-radius:12px;background:var(--ink-2);border:1px solid var(--uv-line)}
-.decided .st{font:800 28px/1 var(--display);text-transform:uppercase;color:var(--uv)}
+.decided .st{font:400 28px/1 var(--display);color:var(--uv)}
 .decided p{margin:0}
 
 /* VI. épilogue */
 .end{display:grid;justify-items:center;text-align:center;gap:24px;position:relative}
-.end::before{content:"";position:absolute;top:-120px;left:50%;width:min(1000px,140vw);height:800px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(154,128,255,.10),transparent);pointer-events:none}
-.endnums{position:relative;display:flex;align-items:center;gap:24px;font:800 clamp(120px,18vw,220px)/1 var(--display)}
+
+.endnums{position:relative;display:flex;align-items:center;gap:24px;font:400 clamp(120px,18vw,220px)/1 var(--display)}
 .endnums s{color:var(--muted);text-decoration-thickness:6px;text-decoration-color:var(--fluo);font-size:.5em}
 .endnums .ic{color:var(--muted)}
 .endnums .odo{color:var(--paper)}
 .end-value{display:grid;justify-items:center;gap:8px}
-.end-value .label{font:500 11px/14px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.end-value .label{font:500 11px/14px var(--mono);color:var(--muted)}
 .end-value .number{font:inherit;color:var(--paper)}
 .end-value .number.old{color:var(--muted);font-size:.5em;text-decoration:line-through;text-decoration-thickness:6px;text-decoration-color:var(--fluo)}
-.endh{position:relative;margin:0;font:800 clamp(34px,4.6vw,60px)/.95 var(--display);text-transform:uppercase;max-width:20ch;text-wrap:balance}
+.endh{position:relative;margin:0;font:400 clamp(34px,4.6vw,60px)/1.06 var(--display);max-width:20ch;text-wrap:balance}
 .endp{position:relative;margin:0;color:var(--paper-2);max-width:62ch;font-size:16px;line-height:24px}
-.case-status{position:relative;padding:8px 14px;border:1px solid var(--uv-line);border-radius:999px;color:var(--uv);font:500 11px/16px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.case-status{position:relative;padding:8px 14px;border:1px solid var(--uv-line);border-radius:999px;color:var(--uv);font:500 11px/16px var(--mono);}
 .casefile{position:relative;width:min(720px,100%);display:grid;gap:12px;text-align:left}
-.casefile h3{margin:0;font:500 12px/16px var(--mono);letter-spacing:.16em;text-align:center;text-transform:uppercase;color:var(--uv)}
+.casefile h3{margin:0;font:500 12px/16px var(--mono);text-align:center;color:var(--uv)}
 .case-decisions{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .case-decisions li{padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--ink-2)}
 .case-decision-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
@@ -428,30 +455,79 @@ textarea:focus,.inp:focus{outline:none;border-color:var(--uv-line)}
 .score{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(720px,100%)}
 @media (max-width:560px){.score{grid-template-columns:minmax(0,1fr)}}
 .score div{padding:16px;border-radius:10px;background:var(--ink-2);border:1px solid var(--line);text-align:left}
-.score b{display:block;font:800 40px/1 var(--display)}
+.score b{display:block;font:400 40px/1 var(--display)}
 .score span{font-size:13px;color:var(--paper-2)}
 .credits{position:relative;width:min(720px,100%);text-align:center;display:grid;gap:14px;margin-top:12px}
-.credits .ct{font:500 12px/16px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--uv)}
+.credits .ct{font:500 12px/16px var(--mono);color:var(--uv)}
 .credits ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .credits li{display:grid;gap:2px;opacity:0;animation:rise .8s var(--ease) forwards}
-.credits li span{font:400 11px/14px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.credits li span{font:400 11px/14px var(--mono);color:var(--muted)}
 .credits li b{font-weight:400;font-size:15px;line-height:22px;color:var(--paper)}
+/* I. ouverture: the card-catalogue drawer the 18 is made of (three.js, vendor/three-0.149.0.min.js).
+   The scene sits on the right; the text sits on the calm left side. */
+.gate{position:fixed;inset:0;z-index:90;background:var(--night);overflow:hidden;transition:opacity .5s var(--ease)}
+.g-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.g-head{position:absolute;top:calc(24px + env(safe-area-inset-top,0px));left:max(32px,env(safe-area-inset-left,0px));right:max(32px,env(safe-area-inset-right,0px));z-index:2;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.g-left{position:absolute;z-index:2;top:0;bottom:0;left:max(32px,6vw);width:min(520px,42vw);display:flex;align-items:center;pointer-events:none}
+.g-copy{display:grid;gap:24px;pointer-events:auto}
+.g-copy>*{animation:rise .5s var(--ease) both}
+.g-copy>:nth-child(2){animation-delay:.06s}.g-copy>:nth-child(3){animation-delay:.12s}.g-copy>:nth-child(4){animation-delay:.18s}
+.g-meta{font:400 13px/20px var(--mono);color:var(--muted)}
+.g-h{margin:0;font:400 clamp(40px,4.4vw,64px)/1.06 var(--sans);letter-spacing:-.025em;color:var(--paper);text-wrap:balance}
+.g-p{margin:0;font:400 18px/28px var(--sans);color:var(--paper-2);max-width:34rem}
+.g-p b{font:500 12px/1 var(--mono);color:var(--paper);margin-right:8px}
+.g-acts{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.g-acts .btn.ghost{background:var(--night)}
+.kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:4px;border:1px solid currentColor;font:400 11px/1 var(--mono);opacity:.55}
+.g-plate{display:block!important;position:absolute;z-index:2}
+.g-noscene{display:none}
+.gate.no3d .g-noscene{display:grid;position:absolute;right:12vw;top:50%;transform:translateY(-50%);width:260px;padding:24px;border-radius:4px;background:var(--card);color:var(--card-ink);gap:4px}
+.g-noscene b{font:300 96px/1 var(--sans)}
+.gate.through .g-copy,.gate.through .g-head,.gate.through .g-plate{opacity:0;transition:opacity .3s var(--ease)}
+.gate.gone{opacity:0;pointer-events:none}
+@media (max-width:900px){
+  .g-left{left:24px;right:24px;width:auto;top:calc(96px + env(safe-area-inset-top,0px));bottom:auto;align-items:flex-start}
+  .g-copy{gap:16px}
+  .g-h{font-size:clamp(30px,7vw,40px)}
+  .g-p{font-size:16px;line-height:24px}
+  .gate.no3d .g-noscene{right:0;left:0;margin:auto;top:auto;bottom:96px;transform:none}
+}
+@media (max-width:640px){.g-plate{display:none!important}.g-acts .btn{flex:1 1 140px}.g-left{top:calc(140px + env(safe-area-inset-top,0px))}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.olines span,.cartel,.oq,.open .acts,.credits li{opacity:1}}
 </style>
 
-<header class="hud"><div class="hin">
-  <div class="brand">
-    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="5.5" width="15" height="19" rx="2" fill="none" stroke="#f1ede4" stroke-width="1.5"/><circle cx="16" cy="10" r="7" fill="#07060b" stroke="#9a80ff" stroke-width="2"/><circle cx="16" cy="10" r="3" fill="#9a80ff" opacity=".45"/></svg>
-    <div><b>PROOF</b><div class="case">Affaire INV-001 · Salle Santé</div></div>
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-label="Chapitre I, ouverture : le tiroir d'archives de la salle Médecine et santé humaine">
+  <canvas class="g-canvas" id="drawer3d" aria-hidden="true"></canvas>
+  <div class="g-head">
+    <div class="brand"><b>Museum of the Future</b><div class="case">MMXLVI · Year 2046 · <em>Aile PROOF</em></div></div>
+    <a class="tlink museum-link" href="#" data-key="M">Retour au musée</a>
   </div>
+  <div class="g-left">
+    <div class="g-copy">
+      <div class="g-meta">Salle 1 · Médecine et santé humaine · 23 h 41</div>
+      <h1 class="g-h">Le passeport annonce <span class="nShown">20</span> fiches. D'où vient ce chiffre ?</h1>
+      <p class="g-p"><b>ARIA</b>Chaque fiche de la salle est dans ce tiroir. Vera, l'archiviste du musée, l'a sorti pour vous.</p>
+      <div class="g-acts">
+        <button class="btn" type="button" id="gEnter">Ouvrir l'enquête <span class="kbd">↵</span></button>
+        <button class="btn ghost" type="button" id="oFast">Aller au verdict <span class="kbd">2</span></button>
+      </div>
+    </div>
+  </div>
+  <div class="g-noscene" aria-hidden="true"><span>Salle 1 · Médecine</span><b class="nShown">20</b><span>fiches</span></div>
+  <div class="plate g-plate"><b>Ouverture</b><span>Aile PROOF · chapitre I</span></div>
+</div>
+
+<header class="hud"><div class="hin">
+  <div class="brand"><b>Museum of the Future</b><div class="case">MMXLVI · Year 2046 · <em>Aile PROOF</em></div></div>
   <ol class="chap" id="chap" aria-label="Chapitres"></ol>
   <div class="slots" id="slots" aria-label="Indices"></div>
   <div class="hctl">
     <details class="utility-menu" id="utilityMenu" open>
       <summary>Outils</summary>
       <div class="utility-items">
+        <a class="ctl to-museum museum-link" href="#">Musée</a>
         <button class="ctl" id="bLog" type="button" data-ic="list">Registre</button>
-        <select class="ctl" id="ds" aria-label="Jeu de données"><option value="demo">Inventaire à 4 anomalies</option><option value="clean">Inventaire propre</option></select>
+        <select class="ctl" id="ds" aria-label="Jeu de données"><option value="demo">Salle à anomalies (20 fiches)</option><option value="clean">Fiches réelles du musée (17)</option></select>
         <button class="ctl" id="tVoice" type="button" aria-pressed="true">Voix</button>
         <button class="ctl" id="tSfx" type="button" aria-pressed="true">Son</button>
         <button class="ctl" id="replay" type="button" data-ic="replay">Rejouer</button>
@@ -477,36 +553,21 @@ if (document.documentElement.classList.contains('layout-preview')) {
 <audio id="ambienceAudio" src="audio/cathedral-ambient.ogg" loop preload="none"></audio>
 
 <main>
-  <section class="scene" id="sc-open" aria-label="Ouverture">
-    <div class="open" id="openBox">
-      <div class="olines"><span>Musée des réussites de l'Humanité</span><span>Salle Santé · niveau 2</span><span>12 novembre 2046 · 23 h 41</span></div>
-      <div class="cartel">
-        <div class="rl"></div>
-        <h3>Salle Santé</h3>
-        <div class="cs">Les avancées médicales de 2006 à 2046</div>
-        <div class="bignum develop" id="onum">18</div>
-        <div class="unit">réussites exposées</div>
-        <div class="nv" id="oseal">Provenance non vérifiée</div>
-      </div>
-      <p class="oq">Les souvenirs du futur s'effacent. <em>À vous de vérifier ce chiffre.</em></p>
-      <div class="acts"><button class="btn uv" type="button" id="oGo">Ouvrir l'enquête</button><button class="btn ghost" type="button" id="oFast">Aller directement au verdict</button></div>
-      <div class="obrand">PROOF · Chaque chiffre a une histoire</div>
-    </div>
-  </section>
+  <section class="scene" id="sc-open" aria-label="Ouverture"></section>
 
   <section class="scene" id="sc-case" aria-label="L'affaire">
     <div class="case2">
       <div>
         <div class="eyebrow">II · L'affaire</div>
-        <h2 class="h2">D'où vient ce 18 ?</h2>
+        <h2 class="h2">D'où vient ce <span class="nShown">20</span> ?</h2>
         <ol class="beats" id="beats">
-          <li><b>21</b><span>fiches dans l'inventaire de la salle Santé</span></li>
-          <li><b>18</b><span>au statut « exposée ». La règle les compte, les 3 autres sont en réserve ou retirées</span></li>
+          <li><b class="nShown">20</b><span>fiches publiées dans la Salle 1 — Médecine et santé humaine</span></li>
+          <li><b class="nShown">20</b><span>au compteur. La règle compte chaque fiche une fois, et chacune doit dire quand, à quel point c'est sûr, et d'où ça vient</span></li>
           <li><b id="beat3n">?</b><span id="beat3">À vous de vérifier si chaque fiche soutient ce résultat</span></li>
         </ol>
         <div class="acts"><button class="btn ghost" type="button" id="caseGo">Entrer dans la salle</button></div>
       </div>
-      <svg id="diag" viewBox="0 0 640 360" role="img" aria-label="21 fiches, 3 non exposées écartées, règle de comptage, résultat 18"></svg>
+      <svg id="diag" viewBox="0 0 640 360" role="img" aria-label="Les fiches de la salle, règle de comptage, résultat"></svg>
     </div>
   </section>
 
@@ -554,11 +615,13 @@ if (document.documentElement.classList.contains('layout-preview')) {
 <div class="overlay" id="confront" hidden role="dialog" aria-modal="true" aria-label="Confrontation"></div>
 <aside class="drawer" id="drawer" hidden aria-label="Registre des décisions"><div class="dh"><b>Registre</b><button class="ctl" type="button" id="dClose">Fermer</button></div><ol class="log" id="log"></ol></aside>
 
+<script src="vendor/three-0.149.0.min.js"></script>
 <script>
 (() => {
 /* ============ config ============ */
 const AUDIO_BASE = 'voix/';  /* Vera's lines as <key>.mp3, made by tools/make_voice.py; '' = browser voice */
-const ORIGINAL = 18, PERIOD = [2006, 2046];
+let ORIGINAL = 20;              /* the number the app shows: set by init() from the dataset */
+const PERIOD = [2006, 2046];
 
 /* ============ icons ============ */
 const ICONS = {
@@ -576,114 +639,130 @@ const ICONS = {
 const ic = (n, s) => `<svg class="ic" width="${s||16}" height="${s||16}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 document.querySelectorAll('[data-ic]').forEach(el => el.insertAdjacentHTML('afterbegin', ic(el.dataset.ic)));
 
-/* ============ data: the Salle Santé inventory ============ */
+/* ============ data: the real fiches of Salle 1 (backend/proof/data/musee_fiches.json) ============ */
+/* [id, titre, date, niveau, periode, sources]. Same data and scenario as the backend (salle_sante.json, "complet"). */
 const BASE = [
-  ["MR-011","Pancréas artificiel","2016","FDA, 2016","exposée","S-01","2046-03-02"],
-  ["MR-014","IRM à 7 teslas","2017","FDA, 2017","exposée","S-02","2046-03-02"],
-  ["MR-019","Édition génomique CRISPR-Cas9","2012","Science, 2012","exposée","S-03","2046-03-02"],
-  ["MR-022","Organoïdes cérébraux","2013","Nature, 2013","exposée","S-04","2046-03-02"],
-  ["MR-027","Rein bio-imprimé","2034","Lancet, 2034","exposée","S-05","2046-04-15"],
-  ["MR-031","Vaccin à ARN messager","2020","NEJM, 2020","exposée","S-06","2046-03-02"],
-  ["MR-036","Exosquelette de marche","2026","Archives du musée","exposée","S-07","2046-04-15"],
-  ["MR-038","Main prothétique sensible","2024","Science Robotics, 2024","en réserve","",""],
-  ["MR-040","Halicine, antibiotique trouvé par IA","2020","Cell, 2020","exposée","S-08","2046-03-02"],
-  ["MR-042","Pancréas bioartificiel","2031","NEJM, 2031","exposée","S-09","2046-04-15"],
-  ["MR-044","Vaccin antipaludique R21","2023","OMS, 2023","exposée","S-10","2046-03-02"],
-  ["MR-047","Vaccin ARN messager","2020","NEJM, 2020","exposée","S-13","2046-09-20"],
-  ["MR-049","Greffe de cornée imprimée en 3D","2051","Archives du musée","exposée","S-14","2046-09-20"],
-  ["MR-052","Thérapie génique de la drépanocytose","2023","FDA, 2023","exposée","S-11","2046-03-02"],
-  ["MR-055","Œil bionique","2038","Nature, 2038","exposée","S-12","2046-04-15"],
-  ["MR-057","Cœur artificiel autonome","2041","Lancet, 2041","en réserve","S-18","2046-11-12"],
-  ["MR-060","Implant cochléaire régénératif","","","exposée","S-16","2046-10-01"],
-  ["MR-062","Diagnostic par la voix","2036","Nature Medicine, 2036","exposée","S-15","2046-04-15"],
-  ["MR-064","Greffe d'utérus","2014","Lancet, 2014","retirée","",""],
-  ["MR-066","Nanorobots anticancer","2044","Science, 2044","exposée","S-17","2046-09-20"],
-  ["MR-068","Vaccin universel contre la grippe","2039","OMS, 2039","exposée","S-19","2046-09-20"],
+  ["M-01", "Le séquençage du génome à haut débit", "2006–2007", "Fait historique vérifié", "2006–2016", ["NHGRI, « The Cost of Sequencing a Human Genome » et « DNA Sequencing Costs: Data » — https://www.genome.gov", "Nurk et al., « The complete sequence of a human genome », Science 376, 2022"]],
+  ["M-02", "Les cellules souches pluripotentes induites (iPS)", "2006 · 2007", "Fait historique vérifié", "2006–2016", ["Takahashi et Yamanaka, Cell 126, 2006", "Fondation Nobel, médecine 2012 — https://www.nobelprize.org", "RIKEN, essai clinique de 2014"]],
+  ["M-03", "CRISPR-Cas9, les ciseaux génétiques", "Juin 2012", "Fait historique vérifié", "2006–2016", ["Jinek et al., Science 337, 2012", "Fondation Nobel, chimie 2020 — https://www.nobelprize.org/prizes/chemistry/2020/summary/", "Sommet international sur l’édition du génome humain, déclarations de 2018"]],
+  ["M-04", "L’immunothérapie contre le cancer", "2011 · 2017", "Fait historique vérifié", "2006–2016", ["Fondation Nobel, médecine 2018 — https://www.nobelprize.org", "FDA, approbation de Kymriah (tisagenlecleucel), août 2017", "FDA, approbation de Yervoy (ipilimumab), mars 2011"]],
+  ["M-05", "Chirurgie robotisée, imagerie et télémédecine", "2006–2017", "Technologie existante", "2006–2016", ["FDA, autorisation du système da Vinci (2000)", "FDA, autorisation du Magnetom Terra (octobre 2017)", "OMS, Global strategy on digital health 2020–2025 — https://www.who.int"]],
+  ["M-06", "Les vaccins à ARN messager", "2005 · 2 décembre 2020", "Fait historique vérifié", "2016–2026", ["Karikó et al., Immunity 23, 2005", "Fondation Nobel, médecine 2023 — https://www.nobelprize.org", "MHRA (Royaume-Uni), autorisation du 2 décembre 2020", "FDA, autorisation d’urgence du 11 décembre 2020"]],
+  ["M-07", "Thérapies géniques et première thérapie CRISPR autorisée", "2017 · 2019 · 2023", "Fait historique vérifié", "2016–2026", ["FDA (Luxturna 2017, Zolgensma 2019, Casgevy 2023)", "MHRA, 16 novembre 2023"]],
+  ["M-08", "L’IA en imagerie et en biologie", "Avril 2018 · 2020", "Technologie existante", "2016–2026", ["FDA, autorisation De Novo d’IDx-DR, 11 avril 2018", "Jumper et al., Nature 596, 2021", "Fondation Nobel, chimie 2024 — https://www.nobelprize.org/prizes/chemistry/2024/summary/"]],
+  ["M-09", "Organes, tissus et xénogreffes", "2009 · 2022", "Recherche en cours", "2016–2026", ["Sato et al., Nature 459, 2009", "University of Maryland School of Medicine, communiqués de 2022"]],
+  ["M-10", "Dispositifs médicaux connectés et maladies neurodégénératives", "2018 · 2023", "Technologie existante", "2016–2026", ["FDA, communiqués de 2018 (ECG) et de juillet 2023 (lécanémab)", "van Dyck et al., New England Journal of Medicine, 2023"]],
+  ["M-11", "Diagnostic précoce et médecine personnalisée accessible", "2026–2036", "Projection scientifique", "2026–2036", []],
+  ["M-12", "Nouveaux traitements ciblés et thérapies régénératives", "2026–2036", "Projection scientifique", "2026–2036", []],
+  ["M-13", "Prothèses adaptatives et interfaces neuronales", "2026–2036", "Projection scientifique", "2026–2036", []],
+  ["M-16", "Antibiorésistance : diagnostics rapides et nouvelles armes", "2026–2036", "Projection scientifique", "2026–2036", ["OMS, résistance aux antimicrobiens (aide-mémoire) — https://www.who.int"]],
+  ["M-14", "L’hôpital intelligent et la prévention intégrée au quotidien", "2036–2046", "Scénario imaginé pour 2046", "2036–2046", []],
+  ["M-15", "Thérapies de nouvelle génération pour tous ?", "2036–2046", "Scénario imaginé pour 2046", "2036–2046", []],
+  ["M-17", "Vieillir en bonne santé", "2036–2046", "Scénario imaginé pour 2046", "2036–2046", []],
 ];
-const CLEAN_FIX = {
-  "MR-047":{titre:"Vaccin ARN contre le mélanome", annee:"2028", source:"Nature, 2028"},
-  "MR-049":{annee:"2031"},
-  "MR-057":{vitrine:"", depuis:""},
-  "MR-060":{annee:"2033", source:"Cell, 2033"},
-};
+/* the demo case: three planted fiches and two damaged ones. The app then shows 20; the truth stays 17. */
+const PLANTED = [
+  ["M-18", "Thérapies géniques, première thérapie CRISPR autorisée", "2017 · 2019 · 2023", "Fait historique vérifié", "2016–2026", ["FDA (Luxturna 2017, Zolgensma 2019, Casgevy 2023)", "MHRA, 16 novembre 2023"]],
+  ["M-19", "Nouvelle fiche", "", "", "", []],
+  ["M-20", "Le premier hôpital martien", "2051", "Scénario imaginé pour 2046", "2036–2046", []],
+];
+const DEMO_PATCH = {"M-03": {"sources": []}, "M-14": {"niveau": "Technologie existante"}};
 function dataset(ds){
-  return BASE.map(([id,titre,annee,source,statut,vitrine,depuis]) =>
-    ({id, f:Object.assign({titre,annee,source,statut,vitrine,depuis}, ds === 'clean' ? (CLEAN_FIX[id] || {}) : {})}));
+  const rows = ds === 'clean' ? BASE : [...BASE, ...PLANTED];
+  return rows.map(([id, titre, date, niveau, periode, sources]) =>
+    ({id, f:Object.assign({titre, date, niveau, periode, sources:[...sources]}, ds === 'clean' ? {} : (DEMO_PATCH[id] || {}))}));
 }
-const counts = r => r.f.statut === 'exposée';
-const day = iso => iso ? iso.slice(8,10) + '/' + iso.slice(5,7) + '/' + iso.slice(0,4) : '';
-const STOP = new Set(['a','de','du','des','la','le','les','l','d','en','et','au','aux','par','pour','contre','un','une']);
-const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w => w && !STOP.has(w)).join(' ');
+const counts = () => true;   /* the app counts every published fiche */
+const VERIFIED = 'Fait historique vérifié';
+const PAST = [VERIFIED, 'Technologie existante', 'Recherche en cours'], FUTURE = ['Projection scientifique', 'Scénario imaginé pour 2046'];
+const SHORT = {'Fait historique vérifié':'Fait vérifié', 'Technologie existante':'Technologie', 'Recherche en cours':'Recherche', 'Projection scientifique':'Projection', 'Scénario imaginé pour 2046':'Scénario 2046'};
+/* every year in a displayed date: '2005 · 2 décembre 2020' -> [2005, 2020]; 'Années 2010' -> [2010, 2019] */
+const years = s => [...new Set([...(s || '').matchAll(/(?<!\d)(\d{4})(?!\d)/g)].map(m => +m[1]).concat([...(s || '').matchAll(/[Aa]nnées (\d{4})/g)].map(m => +m[1] + 9)))].sort((a, b) => a - b);
+/* compact years for a card: '2017 · 2019 · 2023' -> '2017–23' */
+const yLabel = d => { const y = years(d), a = y[0], b = y[y.length - 1]; return !y.length ? '—' : a === b ? String(a) : a + '–' + (Math.floor(a / 100) === Math.floor(b / 100) ? String(b).slice(2) : b); };
+const allowed = periode => { const y = years(periode); return y.length && Math.max(...y) <= 2026 ? PAST : FUTURE; };
+const STOP = new Set(['a','de','du','des','la','le','les','l','d','en','et','au','aux','par','pour','contre','un','une','sur','dans','avec']);
+const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w => w && !STOP.has(w)).join(' ');
+/* words found in at most two real titles: sharing one makes two fiches look alike */
+const RARE = (() => { const n = {}; BASE.forEach(r => new Set(norm(r[1]).split(' ')).forEach(w => n[w] = (n[w] || 0) + 1)); return new Set(Object.keys(n).filter(w => n[w] <= 2 && w.length >= 4)); })();
+const shared = (a, b) => { const B = new Set(norm(b.f.titre).split(' ')); return norm(a.f.titre).split(' ').filter(w => RARE.has(w) && B.has(w)); };
+const name = r => `${r.id} « ${r.f.titre || 'sans titre'} »`;
 const TOOL = {missing_value:'lamp', duplicate:'compare', inconsistent:'chrono'};
 const TOOLS = [['lamp','Lampe UV','search'],['compare','Confronter','copy'],['chrono','Chronologie','calendar']];
 const TOOLNAME = {lamp:'la lampe UV', compare:'la confrontation', chrono:'la chronologie'};
 
-/* ============ engine: three generic rules ============ */
+/* ============ engine: the museum's own rules, same order and wording as backend/proof/subject.py ============ */
 function detect(recs){
   const c = recs.filter(counts), out = []; let n = 0;
   const id = () => 'F-' + String(++n).padStart(3,'0');
-  const groups = {};
-  c.filter(r => r.f.annee).forEach(r => { const k = norm(r.f.titre) + '|' + r.f.annee; (groups[k] = groups[k] || []).push(r); });
-  Object.values(groups).filter(g => g.length > 1).forEach(g => {
-    const first = norm(g[0].f.titre).split(' ')[0];
-    const look = c.filter(r => !g.includes(r) && norm(r.f.titre).split(' ')[0] === first);
-    out.push({id:id(), type:'duplicate', record_ids:g.map(r => r.id), effect:'exclude', target:g[1].id, impact:-1, line:'c_dup', kind:'Doublon',
-      title:'La même réussite, inventoriée deux fois',
-      explanation:`${g[0].id} « ${g[0].f.titre} » et ${g[1].id} « ${g[1].f.titre} » ont le même titre à un mot près, la même année (${g[0].f.annee}) et la même source.`,
-      why:"La salle annonce une réussite de plus qu'elle n'en expose. Un visiteur cherchera une vitrine qui n'existe pas.",
-      hot:['titre','annee','source'], cleared:look,
-      sugg:{confirmed:['Même réussite, même année, même source : une seule fiche saisie deux fois.'],rejected:['Deux vitrines distinctes : la découverte et sa première campagne.'],needs_info:[`Passer voir les vitrines ${g[0].f.vitrine} et ${g[1].f.vitrine}.`]}});
+  const add = (f, r) => out.push(Object.assign({id:id(), target:r.id, cleared:[]}, f));
+  c.filter(r => !r.f.titre || !r.f.date || !r.f.niveau).forEach(r => {
+    const gone = [['titre','titre'],['date','date'],['niveau','niveau de certitude']].filter(([k]) => !r.f[k]);
+    add({type:'missing_value', record_ids:[r.id], effect:'exclude', impact:-1, line:'c_missing', kind:'Donnée manquante',
+      title:'Une fiche vide, publiée par erreur',
+      explanation:`${name(r)} n'a ${gone.length === 1 ? 'pas de ' + gone[0][1] : 'ni ' + gone.map(g => g[1]).join(' ni ')}. Elle est pourtant comptée dans la salle.`,
+      why:"Le visiteur voit une fiche de plus qu'il n'y a d'innovations présentées, et cette fiche ne dit ni quand ni à quel point c'est sûr.",
+      hot:gone.map(g => g[0]),
+      sugg:{confirmed:['Brouillon vide publié par erreur : fiche retirée.'],rejected:['Vraie fiche en cours de rédaction : la date et le niveau seront ajoutés.'],needs_info:["Demander à l'équipe éditoriale si cette fiche est prévue."]}}, r);
   });
-  c.filter(r => r.f.annee && (+r.f.annee < PERIOD[0] || +r.f.annee > PERIOD[1])).forEach(r => out.push({id:id(), type:'inconsistent', record_ids:[r.id], effect:'exclude', target:r.id, impact:-1, line:'c_year', kind:'Incohérence',
-    title:'Une date venue d\'après le musée',
-    explanation:`${r.id} « ${r.f.titre} » est datée de ${r.f.annee}. Le musée s'arrête en ${PERIOD[1]}.`,
-    why:"Soit l'année est fausse, soit la réussite n'a pas sa place ici. Dans les deux cas, le chiffre affiché n'est pas fiable.",
-    hot:['annee'], cleared:[],
-    sugg:{confirmed:['Date impossible et aucune source sérieuse : fiche retirée du parcours.'],rejected:["Faute de frappe : la réussite date de 2031, la fiche sera corrigée."],needs_info:["Demander l'année exacte au conservateur."]}}));
-  recs.filter(r => r.f.statut === 'en réserve' && r.f.vitrine && r.f.depuis).forEach(r => out.push({id:id(), type:'inconsistent', record_ids:[r.id], effect:'include', target:r.id, impact:+1, line:'c_reserve', kind:'Incohérence',
-    title:'En réserve, mais dans une vitrine',
-    explanation:`${r.id} « ${r.f.titre} » a le statut « en réserve », mais elle occupe la vitrine ${r.f.vitrine} depuis le ${day(r.f.depuis)}.`,
-    why:"Si elle est bien en salle, l'application cache aux visiteurs une réussite qu'ils peuvent voir.",
-    hot:['statut','vitrine','depuis'], cleared:[],
-    sugg:{confirmed:[`Vitrine ${r.f.vitrine} occupée, cartel en place : la réussite est exposée.`],rejected:["Vitrine préparée mais vide : l'installation est prévue plus tard."],needs_info:[`Passer voir la vitrine ${r.f.vitrine}.`]}}));
-  c.filter(r => !r.f.annee || !r.f.source).forEach(r => out.push({id:id(), type:'missing_value', record_ids:[r.id], effect:'exclude', target:r.id, impact:-1, line:'c_missing', kind:'Donnée manquante',
-    title:'Une réussite sans date ni source',
-    explanation:`${r.id} « ${r.f.titre} » n'a ${!r.f.annee && !r.f.source ? 'ni année ni source' : !r.f.annee ? "pas d'année" : 'pas de source'}.${r.f.vitrine ? ` Elle occupe pourtant la vitrine ${r.f.vitrine}.` : ''}`,
-    why:"Sans source, impossible de prouver que cette réussite a eu lieu. Souvenir effacé, ou erreur de saisie ?",
-    hot:['annee','source'], cleared:[],
-    sugg:{confirmed:['Aucune trace de cette réussite : fiche retirée.'],rejected:["Réussite bien exposée, fiche incomplète : l'année et la source seront ajoutées."],needs_info:['Demander la source au conservateur.']}}));
+  const groups = {};
+  c.filter(r => r.f.titre && years(r.f.date).length).forEach(r => { const k = norm(r.f.titre) + '|' + years(r.f.date).join(','); (groups[k] = groups[k] || []).push(r); });
+  Object.values(groups).filter(g => g.length > 1).forEach(g => add({type:'duplicate', record_ids:g.map(r => r.id), effect:'exclude', impact:-1, line:'c_dup', kind:'Doublon',
+    title:'La même innovation, publiée deux fois',
+    explanation:`${name(g[0])} et ${name(g[1])} ont le même titre à la ponctuation près et les mêmes dates (${g[0].f.date})${JSON.stringify(g[0].f.sources) === JSON.stringify(g[1].f.sources) ? ' et les mêmes sources' : ''}.`,
+    why:"La salle annonce une fiche de plus qu'elle ne présente d'innovations.",
+    hot:['titre','date','sources'], cleared:c.filter(r => !g.includes(r) && shared(r, g[0]).length),
+    sugg:{confirmed:['Même innovation, mêmes dates, mêmes sources : une seule fiche saisie deux fois.'],rejected:['Deux fiches distinctes sur des étapes différentes.'],needs_info:["Demander à l'équipe éditoriale laquelle garder."]}}, g[1]));
+  c.filter(r => { const y = years(r.f.date); return y.length && (Math.max(...y) > PERIOD[1] || !y.some(v => v >= PERIOD[0] && v <= PERIOD[1])); }).forEach(r => add({type:'inconsistent', record_ids:[r.id], effect:'exclude', impact:-1, line:'c_year', kind:'Incohérence',
+    title:"Une fiche venue d'après le musée",
+    explanation:`${name(r)} est datée de ${r.f.date}. Le musée s'arrête en ${PERIOD[1]}.`,
+    why:"Soit la date est fausse, soit la fiche n'a pas sa place dans ce musée. Dans les deux cas, le nombre affiché n'est pas fiable.",
+    hot:['date'],
+    sugg:{confirmed:['Hors de la période du musée : fiche retirée de la salle.'],rejected:['Faute de frappe sur la date : la fiche sera corrigée.'],needs_info:["Demander la date prévue à l'équipe éditoriale."]}}, r));
+  c.filter(r => r.f.niveau && r.f.periode && !allowed(r.f.periode).includes(r.f.niveau)).forEach(r => add({type:'inconsistent', record_ids:[r.id], effect:null, impact:0, line:'c_level', kind:'Incohérence',
+    title:'Un futur présenté comme du présent',
+    explanation:`${name(r)} est dans la partie ${r.f.periode} de la salle, mais porte le niveau « ${r.f.niveau} ». Le musée réserve cette période à « ${allowed(r.f.periode).join(' » ou « ')} ».`,
+    why:"Le niveau de certitude est ce qui dit au visiteur s'il peut y croire. Le nombre de fiches ne change pas, mais cette fiche promet plus qu'elle ne prouve.",
+    hot:['niveau','periode'],
+    sugg:{confirmed:['Vision pour 2046 étiquetée par erreur : niveau corrigé en « Scénario imaginé pour 2046 ».'],rejected:['La fiche est mal classée dans la salle, pas mal étiquetée : elle changera de période.'],needs_info:["Demander à l'équipe éditoriale le niveau voulu."]}}, r));
+  c.filter(r => r.f.niveau === VERIFIED && !r.f.sources.length).forEach(r => add({type:'missing_value', record_ids:[r.id], effect:null, impact:0, line:'c_source', kind:'Donnée manquante',
+    title:'Un fait « vérifié », sans aucune source',
+    explanation:`${name(r)} porte le niveau « ${VERIFIED} », mais ne cite aucune source.`,
+    why:"Le musée promet qu'un fait vérifié est documenté par une source primaire ou institutionnelle. Sans source, ce badge ne peut pas être contrôlé.",
+    hot:['niveau','sources'],
+    sugg:{confirmed:["Sources perdues lors d'un import : à rétablir avant de garder le badge."],rejected:["Les sources sont affichées dans l'application ; seul l'export les a perdues."],needs_info:["Demander les sources à l'équipe éditoriale."]}}, r));
   out.forEach(f => { f.review = {status:'pending'}; f.tool = TOOL[f.type]; f.found = false; f.by = null; });
   return out;
 }
 
 /* ============ Vera ============ */
 const VERA = {
-  o_q:"Les souvenirs du futur commencent à s'effacer. Ce chiffre est-il encore vrai ?",
-  c1:"Je suis Vera, archiviste du musée. Ce chiffre vient de 21 fiches d'inventaire.",
-  c2:"La règle est simple : on compte les fiches au statut exposée. Trois ne le sont pas. Il en reste 18.",
+  c1:"Je suis Vera, archiviste du musée. Ce chiffre, c'est le nombre de fiches publiées dans la salle.",
+  c2:"La règle est simple : chaque fiche compte une fois. Et chacune doit dire quand, à quel point c'est sûr, et d'où ça vient.",
   c3:"À vous maintenant : examinez les fiches, confrontez les preuves et décidez si le chiffre tient.",
   t_lamp:"La salle est dans le noir. Ma lampe UV révèle l'encre invisible : ce qui manque dans une fiche. Touchez la fiche suspecte.",
   t_compare:"Touchez une fiche puis une autre, ou glissez-en une sur l'autre pour les confronter, champ par champ.",
-  t_chrono:"Je range les fiches sur la ligne du temps. Le musée s'arrête en 2046. Touchez celles qui ne sont pas à leur place.",
-  c_missing:"Une réussite sans date ni source. Elle occupe pourtant une vitrine, et elle est comptée.",
-  c_dup:"Deux fiches pour la même réussite. Le chiffre compte une vitrine de trop.",
-  c_look:"Titres proches, mais autres années, autres sources. Deux réussites différentes. Similaire ne veut pas dire doublon.",
+  t_chrono:"Je range les fiches sur la ligne du temps : ce qui est établi avant 2026, ce qui est imaginé après. Le musée s'arrête en 2046. Touchez celles qui ne sont pas à leur place.",
+  c_missing:"Une fiche vide : ni date, ni niveau de certitude. Et pourtant, elle est comptée.",
+  c_source:"Un fait historique vérifié, sans une seule source. Le badge promet plus que la fiche ne prouve.",
+  c_dup:"Deux fiches pour la même innovation. La salle en compte une de trop.",
+  c_look:"Un mot rare en commun, mais d'autres dates. Deux innovations différentes. Similaire ne veut pas dire doublon.",
   c_year:"2051. Une date venue d'après le musée, qui s'arrête en 2046.",
-  c_reserve:"Celle-ci joue dans l'autre sens : en réserve, mais installée en vitrine. Le chiffre l'oublie.",
-  r_all:"Si vous confirmez tout, la salle n'expose plus 18 réussites, mais 16.",
-  r_range:"Selon vos décisions, le vrai chiffre est entre 15 et 19. Seule une personne peut trancher.",
-  all_found:"Les quatre indices sont relevés. Voyons ce qu'ils font au chiffre.",
+  c_level:"Une vision pour 2046, présentée comme une technologie qui existe déjà. Le nombre ne change pas, mais la confiance, si.",
+  r_all:"Si vous confirmez tout, la salle ne compte plus 20 fiches, mais 17.",
+  r_range:"Selon vos décisions, le vrai chiffre est entre 17 et 20. Seule une personne peut trancher.",
+  all_found:"Tous les indices sont relevés. Voyons ce qu'ils font au chiffre.",
   reveal:"PROOF révèle les indices restants.",
   h_missing_value:"Prenez la lampe et cherchez une fiche qui s'allume en orange.",
-  h_duplicate:"Confrontez les fiches dont le titre commence par le même mot.",
-  h_inconsistent:"Sur la ligne du temps, regardez au-delà de 2046, et dans la réserve.",
+  h_duplicate:"Confrontez deux fiches dont les titres se ressemblent.",
+  h_inconsistent:"Sur la ligne du temps, regardez au-delà de 2046, et ce qui se dit établi du mauvais côté de 2026.",
   v_intro:"Un indice n'est pas une preuve. Jugez-les un par un.",
   r_confirmed:"Noté. Le chiffre est recalculé.",
   r_rejected:"Compris. Votre raison est consignée.",
   r_needs_info:"D'accord. Cet indice reste ouvert.",
   end_ok:"Dossier clos. Le nouveau chiffre est affiché. L'ancien reste au registre, avec chacune de vos décisions.",
   end_hold:"Le dossier reste en suspens tant qu'il manque des informations.",
-  end_clean:"Vérification close. Les 18 réussites exposées sont complètes, uniques et cohérentes.",
+  end_clean:"Vérification close. Les 17 fiches de la salle sont complètes, uniques et cohérentes.",
 };
 
 /* ============ helpers ============ */
@@ -805,6 +884,8 @@ const SCENES = ['open','case','room','recon','verdict','end'];
 const CH = {open:['I','Ouverture'], case:['II',"L'affaire"], room:['III','La salle'], recon:['IV','La reconstitution'], verdict:['V','Le verdict'], end:['VI','Épilogue']};
 function init(ds){
   const records = dataset(ds);
+  ORIGINAL = records.filter(counts).length;
+  document.querySelectorAll('.nShown').forEach(el => el.textContent = ORIGINAL);
   S = {ds, records, findings:detect(records), events:[], ev:0, scene:'open', reached:0, tool:'lamp', dealt:false, cmpA:null, drag:null, vi:0, closed:false, told:new Set(), reviewer:(S && S.reviewer) || '', pos:{}};
   buildCards(); buildDiag(); renderHud();
 }
@@ -819,6 +900,7 @@ function compute(){
 }
 function addEvent(type, msg){ S.ev++; S.events.push({id:'EV-'+String(S.ev).padStart(3,'0'), at:now(), type, msg}); renderLog(); }
 const found = () => S.findings.filter(f => f.found);
+const sgn = v => v > 0 ? '+' + v : v < 0 ? '−' + -v : '0';
 const range = () => [ORIGINAL - S.findings.filter(f => f.impact < 0).length, ORIGINAL + S.findings.filter(f => f.impact > 0).length];
 function setOdo(el, v){
   const s = String(v);
@@ -840,7 +922,8 @@ function interstitial(name){
 }
 async function go(name, o = {}){
   token++; const t = token; lineId++; clearInterval(typeIv); stopVoice(); closeOverlays();
-  if (o.inter !== false && !reduce) await interstitial(name);
+  if (name !== 'open') hideGate();   /* chapter I is the corridor overlay; every other chapter leaves it */
+  if (o.inter !== false && !reduce && name !== 'open') await interstitial(name);
   if (t !== token) return;
   S.scene = name; S.reached = Math.max(S.reached, SCENES.indexOf(name));
   SCENES.forEach(s => $('sc-' + s).classList.toggle('on', s === name));
@@ -849,14 +932,9 @@ async function go(name, o = {}){
   try { await ENTER[name](t); } catch(e){ if (!(e instanceof Cancel)) console.error(e); }
 }
 const ENTER = {
-  async open(t){
-    const box = $('openBox'), num = $('onum');
-    box.querySelectorAll('.olines span,.cartel,.oq,.acts').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
-    num.classList.remove('develop'); void num.offsetWidth; num.classList.add('develop');
-    $('oseal').textContent = S.findings.length ? 'Provenance non vérifiée' : 'Provenance non vérifiée';
+  async open(){
+    showGate();
     $('subline').textContent = '';
-    await sleep(2600, t);
-    await say('o_q', t);
   },
   async case(t){
     const d = $('diag'), beats = [...$('beats').children], btn = $('caseGo');
@@ -874,8 +952,8 @@ const ENTER = {
   async room(t){
     const F = S.findings;
     $('roomTitle').textContent = F.length ? 'Examinez les fiches' : 'Vérifiez par vous-même';
-    $('roomText').textContent = F.length ? "Trois outils, un par type d'erreur. La lampe révèle ce qui manque, la confrontation trouve les doubles, la chronologie trouve ce qui n'est pas à sa place." : "PROOF n'a rien signalé. Passez les fiches à la lampe, confrontez-les, rangez-les dans le temps : tout doit tenir.";
-    $('roomMeta').textContent = '21 fiches · salle Santé';
+    $('roomText').textContent = F.length ? "Trois outils, un par type d'erreur. La lampe révèle ce qui manque, la confrontation trouve les doubles, la chronologie trouve ce qui n'est pas à sa place, dans le temps ou dans la certitude." : "PROOF n'a rien signalé. Passez les fiches à la lampe, confrontez-les, rangez-les dans le temps : tout doit tenir.";
+    $('roomMeta').textContent = `${S.records.length} fiches · Salle 1 · Médecine et santé humaine`;
     const deal = !S.dealt; S.dealt = true;
     setTool(S.tool, true, deal);
     renderDock();
@@ -886,17 +964,17 @@ const ENTER = {
     const F = S.findings, [lo, hi] = range(), all = ORIGINAL + F.reduce((s,f) => s + f.impact, 0);
     const num = $('rnum'), lab = $('rlab'), ru = $('ruler'), go = $('rGo');
     num.parentElement.classList.remove('fluo'); setOdo(num, ORIGINAL); lab.textContent = 'Le chiffre affiché'; ru.classList.remove('on'); ru.innerHTML = ''; $('rtext').textContent = ''; go.classList.remove('glow');
-    $('rtags').innerHTML = F.map(f => `<div class="rtag" data-f="${f.id}"><span>${f.id} · ${f.kind}</span><b>${f.impact > 0 ? '+1' : '−1'}</b><em>${esc(f.title)}</em></div>`).join('');
+    $('rtags').innerHTML = F.map(f => `<div class="rtag" data-f="${f.id}"><span>${f.id} · ${f.kind}</span><b>${sgn(f.impact)}</b><em>${esc(f.title)}</em></div>`).join('');
     await sleep(900, t);
     let cur = ORIGINAL;
     for (const f of F){
       $('rtags').querySelector(`[data-f="${f.id}"]`).classList.add('on');
       cur += f.impact; setOdo(num, cur); sfx.tick();
-      lab.textContent = `Avec ${f.id} : ${f.impact > 0 ? '+1' : '−1'}`;
+      lab.textContent = f.impact ? `Avec ${f.id} : ${sgn(f.impact)}` : `Avec ${f.id} : 0, le nombre tient, la fiche non`;
       await sleep(1100, t);
     }
     lab.textContent = 'Si vous confirmez tout'; num.parentElement.classList.add('fluo');
-    await say(S.ds === 'demo' ? 'r_all' : `Si vous confirmez tout, la salle n'expose plus ${ORIGINAL} réussites, mais ${all}.`, t);
+    await say(S.ds === 'demo' ? 'r_all' : `Si vous confirmez tout, la salle ne compte plus ${ORIGINAL} fiches, mais ${all}.`, t);
     drawRuler(lo, hi, all); ru.classList.add('on');
     $('rtext').textContent = `Le vrai chiffre est entre ${lo} et ${hi}`;
     await say(S.ds === 'demo' ? 'r_range' : `Selon vos décisions, le vrai chiffre est entre ${lo} et ${hi}. Seule une personne peut trancher.`, t);
@@ -944,11 +1022,11 @@ $('dClose').onclick = () => { $('drawer').hidden = true; };
 
 /* ============ II. diagram ============ */
 function buildDiag(){
-  let h = `<text class="dl l1" x="20" y="92">21 FICHES</text><text class="dl l2" x="20" y="330">3 NON EXPOSÉES · ÉCARTÉES</text>`;
+  let h = `<text class="dl l1" x="20" y="92">${S.records.length} fiches</text><text class="dl l2" x="20" y="330">aucune écartée : toutes comptent</text>`;
   S.records.forEach((r, i) => { const x = 20 + (i % 7) * 40, y = 108 + Math.floor(i / 7) * 34; h += `<rect class="mc ${counts(r) ? '' : 'nc'}" x="${x}" y="${y}" width="32" height="24" rx="3" style="transition-delay:${i * 30}ms"/>`; });
-  h += `<text class="dl l3" x="20" y="232">À VOUS DE VÉRIFIER</text>`;
-  h += `<path class="draw" d="M300 150 H372"/><g class="rn"><rect x="376" y="118" width="128" height="64" rx="8"/><text class="t1" x="390" y="142">RÈGLE</text><text class="t2" x="390" y="164">statut « exposée »</text></g>`;
-  h += `<path class="draw" d="M504 150 H540" style="transition-delay:.9s"/><g class="res"><text class="n" x="590" y="182" text-anchor="middle">18</text><text class="u" x="590" y="204" text-anchor="middle">RÉUSSITES</text></g>`;
+  h += `<text class="dl l3" x="20" y="232">À vous de vérifier</text>`;
+  h += `<path class="draw" d="M300 150 H372"/><g class="rn"><rect x="376" y="118" width="128" height="64" rx="8"/><text class="t1" x="390" y="142">Règle</text><text class="t2" x="390" y="164">chaque fiche, 1 fois</text></g>`;
+  h += `<path class="draw" d="M504 150 H540" style="transition-delay:.9s"/><g class="res"><text class="n" x="590" y="182" text-anchor="middle">${ORIGINAL}</text><text class="u" x="590" y="204" text-anchor="middle">fiches</text></g>`;
   $('diag').innerHTML = h;
 }
 
@@ -957,13 +1035,13 @@ const card = id => $('cards').querySelector(`.card[data-id="${id}"]`);
 function buildCards(){
   $('cards').innerHTML = S.records.map(r => {
     const f = r.f, miss = [];
-    if (!f.annee) miss.push('année'); if (!f.source) miss.push('source');
+    if (!f.date) miss.push('date'); if (!f.niveau) miss.push('niveau'); if (f.niveau === VERIFIED && !f.sources.length) miss.push('source');
     const uv = miss.length ? miss.map((m, i) => `<span class="uvm bad" style="left:${10 + i * 22}%;top:${26 + i * 30}%">${m} ?</span>`).join('') : '<span class="uvm good">complète</span>';
-    const st = f.statut + (f.vitrine ? ' · ' + f.vitrine : '');
-    return `<div class="card" data-id="${r.id}" tabindex="0" role="button" aria-label="${r.id}, ${esc(f.titre)}, ${f.annee || 'sans année'}, ${esc(st)}">
+    const st = SHORT[f.niveau] || 'sans niveau', src = f.sources.length ? `${f.sources.length} source${f.sources.length > 1 ? 's' : ''}` : 'sans source';
+    return `<div class="card" data-id="${r.id}" tabindex="0" role="button" aria-label="${r.id}, ${esc(f.titre)}, ${f.date || 'sans date'}, ${esc(f.niveau || 'sans niveau')}, ${src}">
       <div class="c-top"><span class="c-id">${r.id}</span><span class="c-st">${esc(st)}</span></div>
       <div class="c-ti">${esc(f.titre)}</div>
-      <div class="c-bot"><span class="c-yr">${f.annee || '—'}</span><span class="c-src">${esc(f.source || '—')}</span><span class="c-vit">${f.vitrine || (f.statut === 'retirée' ? 'retirée' : 'réserve')}</span></div>
+      <div class="c-bot"><span class="c-yr">${yLabel(f.date)}</span><span class="c-src">${src}</span><span class="c-vit">${esc(st)}</span></div>
       <div class="uv-reveal"><div class="uvt"></div>${uv}</div>
       <span class="c-flag"></span><span class="c-stamp"></span></div>`;
   }).join('');
@@ -992,25 +1070,30 @@ function layoutGrid(){
   return {pos, W, H: 24 + Math.ceil(S.records.length / cols) * (ch + gap), deco:'', mini:false, compact: cw < 136};
 }
 function layoutChrono(){
-  const W = Math.max($('tablewrap').clientWidth, 820), w = 88, h = 54, padL = 132, padR = 16;
+  const W = Math.max($('tablewrap').clientWidth, 860), w = 98, h = 54, padL = 132, padR = 16;
   const x0 = padL + w + 28, x1 = W - padR - w / 2;
   const X = y => x0 + (y - 2000) / 56 * (x1 - x0);
-  const lanes = [['exposée','Exposées','comptées'],['en réserve','En réserve','non comptées'],['retirée','Retirées','non comptées']];
+  const lanes = [[PAST,'Établi','fait · techno · recherche'],[FUTURE,'Imaginé','projection · scénario'],[[''],'Sans niveau','à compléter']];
+  /* a fiche sits at its last dated step; a span like 2026–2036 sits in its middle */
+  const at = d => { const y = years(d); return !y.length ? null : d.includes('·') ? y[y.length - 1] : (y[0] + y[y.length - 1]) / 2; };
   const pos = {}; let top = 64, deco = '';
-  lanes.forEach(([k, a, b]) => {
-    const items = S.records.filter(r => r.f.statut === k).map(r => ({r, x: r.f.annee ? X(+r.f.annee) - w / 2 : padL})).sort((p, q) => p.x - q.x);
+  lanes.forEach(([ks, a, b]) => {
+    const items = S.records.filter(r => ks.includes(r.f.niveau || '')).map(r => ({r, x: at(r.f.date) ? X(at(r.f.date)) - w / 2 : padL})).sort((p, q) => p.x - q.x);
+    if (!items.length && a === 'Sans niveau') return;
     const ends = [];
     items.forEach(it => { let j = ends.findIndex(e => e <= it.x - 6); if (j < 0){ j = ends.length; ends.push(0); } ends[j] = it.x + w; pos[it.r.id] = [it.x, top + j * (h + 8), w, h, 0]; });
     const lh = Math.max(1, ends.length) * (h + 8);
     deco += `<div class="ln" style="top:${top - 8}px;height:${lh + 8}px"></div><div class="lnl" style="top:${top + 4}px"><b>${a}</b><span>${b}</span></div>`;
     top += lh + 24;
   });
-  const axis = top + 4, wall = X(2046.5), p0 = X(2005.5);
+  const axis = top + 4, wall = X(2046.5), p0 = X(2005.5), now = X(2026);
   deco += `<div class="period" style="left:${p0}px;width:${wall - p0}px;top:28px;height:${axis - 28}px"></div>
     <div class="outz" style="left:${wall}px;top:28px;height:${axis - 28}px"></div>
     <div class="tlab" style="left:${p0 + 8}px;top:8px;color:var(--uv)">Période du musée · 2006 → 2046</div>
     <div class="tlab" style="left:${wall + 8}px;top:8px;color:var(--fluo)">Hors période</div>
-    <div class="tlab" style="left:${padL}px;top:40px;color:var(--muted)">Sans année</div>
+    <div class="tlab" style="left:${padL}px;top:40px;color:var(--muted)">Sans date</div>
+    <div class="nowl" style="left:${now}px;top:28px;height:${axis - 28}px"></div>
+    <div class="tlab" style="left:${now + 8}px;top:40px;color:var(--muted)">2026 · fin du documenté</div>
     <div class="axis" style="left:${padL}px;right:0;top:${axis}px"></div>`;
   [2006, 2016, 2026, 2036, 2046].forEach(y => { deco += `<div class="tick" style="left:${X(y)}px;top:${axis + 12}px">${y}</div>`; });
   return {pos, W, H: axis + 44, deco, mini:true, compact:false};
@@ -1062,7 +1145,7 @@ document.addEventListener('keydown', e => {
 });
 
 /* lamp */
-let raf = 0, lampP = null;
+let raf = 0, lampP = null, lampDown = null;
 function lampAt(px, py){
   const tb = $('table'); tb.style.setProperty('--fx', px + 'px'); tb.style.setProperty('--fy', py + 'px');
   S.records.forEach(r => { const p = S.pos[r.id]; if (!p) return; const el = card(r.id); el.style.setProperty('--lx', (px - p[0]) + 'px'); el.style.setProperty('--ly', (py - p[1]) + 'px'); });
@@ -1082,7 +1165,7 @@ tbEl.addEventListener('pointermove', e => {
   }
 });
 tbEl.addEventListener('pointerdown', e => {
-  if (S.tool === 'lamp' && e.pointerType !== 'mouse') lampAt(...relP(e));
+  if (S.tool === 'lamp'){ lampDown = [e.clientX, e.clientY]; if (e.pointerType !== 'mouse') lampAt(...relP(e)); }
   if (S.tool !== 'compare') return;
   const el = e.target.closest('.card'); if (!el) return;
   S.drag = {id:el.dataset.id, el, sx:e.clientX, sy:e.clientY, moved:false, tgt:null};
@@ -1096,7 +1179,8 @@ const endDrag = e => {
   else if (e.type === 'pointerup') compareClick(d.id);
 };
 tbEl.addEventListener('pointerup', endDrag); tbEl.addEventListener('pointercancel', endDrag);
-tbEl.addEventListener('click', e => { if (S.tool === 'compare') return; const el = e.target.closest('.card'); if (el) cardClick(el.dataset.id); });
+tbEl.addEventListener('click', e => { if (S.tool === 'compare') return;
+  if (S.tool === 'lamp' && lampDown && Math.hypot(e.clientX - lampDown[0], e.clientY - lampDown[1]) > 12) return; const el = e.target.closest('.card'); if (el) cardClick(el.dataset.id); });
 tbEl.addEventListener('keydown', e => {
   if (e.key !== 'Enter' && e.key !== ' ') return; const el = e.target.closest('.card'); if (!el) return; e.preventDefault();
   if (S.tool === 'lamp'){ const p = S.pos[el.dataset.id]; lampAt(p[0] + p[2] / 2, p[1] + p[3] / 2); }
@@ -1108,13 +1192,13 @@ function cardClick(id){
   if (S.tool === 'lamp'){
     const f = S.findings.find(f => f.type === 'missing_value' && f.record_ids.includes(id));
     if (f) return collect(f, 'vous');
-    sayFree(`${id} · rien sous la lampe. Titre, année et source sont là.`, false); return;
+    sayFree(`${id} · rien sous la lampe. ${r.f.sources.length ? 'Date, niveau et sources sont là.' : `Date et niveau sont là. Une fiche « ${SHORT[r.f.niveau]} » n'exige pas de source.`}`, false); return;
   }
   if (S.tool === 'chrono'){
     const f = S.findings.find(f => f.type === 'inconsistent' && f.record_ids.includes(id));
     if (f) return collect(f, 'vous');
-    if (!r.f.annee){ sayFree(`${id} n'a pas d'année. C'est un manque, pas une incohérence : essayez la lampe.`, false); return; }
-    sayFree(`${id} · ${r.f.annee}, ${r.f.statut}${r.f.vitrine ? ', vitrine ' + r.f.vitrine : ''}. À sa place.`, false);
+    if (!r.f.date){ sayFree(`${id} n'a pas de date. C'est un manque, pas une incohérence : essayez la lampe.`, false); return; }
+    sayFree(`${id} · ${r.f.date}, ${SHORT[r.f.niveau] || 'sans niveau'}. À sa place.`, false);
   }
 }
 function compareClick(id){
@@ -1123,24 +1207,25 @@ function compareClick(id){
   if (S.cmpA === id){ S.cmpA = null; updateCards(); return; }
   const a = S.cmpA; S.cmpA = null; updateCards(); compare(a, id);
 }
-const LAB = {titre:'Titre', annee:'Année', source:'Source', statut:'Statut', vitrine:'Vitrine', depuis:'Exposée depuis'};
-const KEYS = ['titre','annee','source','statut','vitrine','depuis'];
-const val = (k, v) => v ? esc(k === 'depuis' ? day(v) : v) : '<em class="void">vide</em>';
+const LAB = {titre:'Titre', date:'Date', niveau:'Certitude', periode:'Section', sources:'Sources'};
+const KEYS = ['titre','date','niveau','periode','sources'];
+const cut = s => s.length > 70 ? s.slice(0, 68) + '…' : s;
+const val = (k, v) => Array.isArray(v) ? (v.length ? v.map(x => esc(cut(x))).join('<br>') : '<em class="void">aucune</em>') : v ? esc(v) : '<em class="void">vide</em>';
 let afterConfront = null;
 function compare(a, b){
   const ra = rec(a), rb = rec(b);
   const f = S.findings.find(f => f.type === 'duplicate' && f.record_ids.includes(a) && f.record_ids.includes(b));
-  const kind = f ? 'dup' : norm(ra.f.titre).split(' ')[0] === norm(rb.f.titre).split(' ')[0] ? 'look' : 'none';
-  addEvent('comparison', `Confrontation ${a} / ${b} : ${kind === 'dup' ? 'même réussite probable' : kind === 'look' ? 'titres proches, réussites distinctes' : 'aucun point commun'}`);
+  const words = shared(ra, rb), kind = f ? 'dup' : words.length ? 'look' : 'none';
+  addEvent('comparison', `Confrontation ${a} / ${b} : ${kind === 'dup' ? 'même innovation probable' : kind === 'look' ? 'titres proches, innovations distinctes' : 'aucun point commun'}`);
   const rows = KEYS.map((k, i) => {
-    const same = k === 'titre' ? norm(ra.f.titre) === norm(rb.f.titre) : (ra.f[k] && ra.f[k] === rb.f[k] && k !== 'statut' && k !== 'depuis');
+    const same = k === 'titre' ? norm(ra.f.titre) === norm(rb.f.titre) : k === 'sources' ? ra.f.sources.length > 0 && JSON.stringify(ra.f.sources) === JSON.stringify(rb.f.sources) : (ra.f[k] && ra.f[k] === rb.f[k]);
     const d = `style="animation-delay:${i * 80}ms"`;
     return `<div class="k">${LAB[k]}</div><div class="a ${same ? 'same' : ''}" ${d}>${val(k, ra.f[k])}</div><div class="eq ${same ? 'same' : ''}">${same ? '=' : '≠'}</div><div class="b ${same ? 'same' : ''}" ${d}>${val(k, rb.f[k])}</div>`;
   }).join('');
-  const head = kind === 'dup' ? 'Même réussite, saisie deux fois' : kind === 'look' ? 'Proches, mais différentes' : 'Rien en commun';
-  const note = kind === 'dup' ? "Titre identique sans les petits mots, même année, même source. C'est un indice, pas une preuve : une personne devra trancher."
-    : kind === 'look' ? 'Le titre commence pareil, mais l’année et la source diffèrent. Similaire ne veut pas dire doublon.'
-    : 'Deux réussites sans lien. Essayez des fiches dont le titre se ressemble.';
+  const head = kind === 'dup' ? 'Même innovation, publiée deux fois' : kind === 'look' ? 'Proches, mais différentes' : 'Rien en commun';
+  const note = kind === 'dup' ? "Titre identique à la ponctuation près, mêmes dates, mêmes sources. C'est un indice, pas une preuve : une personne devra trancher."
+    : kind === 'look' ? `Un mot rare en commun (« ${words.join(' », « ')} »), mais d'autres dates. Similaire ne veut pas dire doublon.`
+    : 'Deux innovations sans lien. Essayez des fiches dont les titres se ressemblent.';
   const o = $('confront');
   o.innerHTML = `<div class="cf"><div class="eyebrow">Confrontation · ${a} / ${b}</div><h2 class="h2 ${kind === 'dup' ? 'dup' : ''}">${head}</h2>
     <div class="cfg"><div class="k"></div><div class="a hd">${a}</div><div class="eq"></div><div class="b hd">${b}</div>${rows}</div>
@@ -1192,7 +1277,7 @@ function drawRuler(lo, hi, all){
   const a = lo - 1, b = hi + 1, X = v => 40 + (v - a) / (b - a) * 560;
   let h = `<line class="ru-base" x1="40" x2="600" y1="70" y2="70"/>`;
   for (let v = a; v <= b; v++) h += `<line class="ru-base" x1="${X(v)}" x2="${X(v)}" y1="66" y2="74"/><text class="ru-t" x="${X(v)}" y="96" text-anchor="middle">${v}</text>`;
-  h += `<rect class="ru-br" x="${X(lo)}" y="40" width="${X(hi) - X(lo)}" height="14" rx="3"/><text class="ru-bl" x="${(X(lo) + X(hi)) / 2}" y="32" text-anchor="middle">FOURCHETTE POSSIBLE</text>`;
+  h += `<rect class="ru-br" x="${X(lo)}" y="40" width="${X(hi) - X(lo)}" height="14" rx="3"/><text class="ru-bl" x="${(X(lo) + X(hi)) / 2}" y="32" text-anchor="middle">Fourchette possible</text>`;
   h += `<path class="ru-m" d="M${X(ORIGINAL)} 62 l-6 -8 h12 z"/><text class="ru-ml" x="${X(ORIGINAL)}" y="116" text-anchor="middle">AFFICHÉ</text>`;
   h += `<circle class="ru-m2" cx="${X(all)}" cy="70" r="6"/><text class="ru-ml2" x="${X(all)}" y="116" text-anchor="middle">TOUT CONFIRMÉ</text>`;
   $('ruler').innerHTML = h; $('ruler').setAttribute('aria-label', `Affiché ${ORIGINAL}, tout confirmé ${all}, fourchette ${lo} à ${hi}`);
@@ -1202,7 +1287,7 @@ function drawRuler(lo, hi, all){
 const DEC = {confirmed:'Confirmer', rejected:'Rejeter', needs_info:"Besoin d'infos"};
 const DONE = {confirmed:'Confirmé', rejected:'Rejeté', needs_info:"En attente d'infos", pending:'À juger'};
 function evCard(r, f){
-  return `<div class="evc"><div class="h"><span>${r.id}</span><span>fiche d'inventaire</span></div>${KEYS.map(k => `<div class="row ${f.hot.includes(k) ? 'hot' : ''}"><span class="k">${LAB[k]}</span><span>${val(k, r.f[k])}</span></div>`).join('')}</div>`;
+  return `<div class="evc"><div class="h"><span>${r.id}</span><span>fiche de la salle</span></div>${KEYS.map(k => `<div class="row ${f.hot.includes(k) ? 'hot' : ''}"><span class="k">${LAB[k]}</span><span>${val(k, r.f[k])}</span></div>`).join('')}</div>`;
 }
 function renderVerdict(){
   const F = S.findings; if (!F.length) return;
@@ -1210,7 +1295,7 @@ function renderVerdict(){
   $('vtabs').innerHTML = F.map((x, i) => `<button type="button" class="vtab ${i === S.vi ? 'on' : ''} ${x.review.status}" data-vi="${i}"><b>${x.id}</b><span>${DONE[x.review.status]}</span></button>`).join('');
   const recs = f.record_ids.map(rec);
   const ev = `<div class="evi" id="evi">${recs.length > 1 ? `<div class="evpair">${recs.map(r => evCard(r, f)).join('')}</div>` : evCard(recs[0], f)}${st !== 'pending' && !f.editing ? `<div class="bigst" style="animation:none">${DONE[st]}</div>` : ''}</div>`;
-  const impact = `<div class="impact"><b>${f.impact > 0 ? '+1' : '−1'}</b><span>${f.impact > 0 ? 'réussite si vous confirmez · elle est aujourd\'hui cachée aux visiteurs' : 'réussite si vous confirmez'}</span></div>`;
+  const impact = `<div class="impact"><b>${sgn(f.impact)}</b><span>${f.impact ? 'fiche si vous confirmez' : 'fiche si vous confirmez · le nombre tient, mais cette fiche doit corriger sa certitude ou ses sources'}</span></div>`;
   let form;
   if (st !== 'pending' && !f.editing){
     form = `<div class="decided"><div class="st">${DONE[st]}</div><p><b>${esc(f.review.reviewer)}</b> · ${esc(f.review.reason)}</p><div><button class="btn ghost" type="button" id="vEdit">Changer la décision</button></div><span class="meta">L'ancienne décision reste au registre</span></div>`;
@@ -1225,7 +1310,7 @@ function renderVerdict(){
   const g = $('vgrid'); g.classList.remove('enter'); void g.offsetWidth; g.classList.add('enter');
   g.innerHTML = `${ev}<div class="vp"><div class="eyebrow" style="color:var(--fluo)">Indice ${n} sur ${F.length} · ${f.kind} · relevé par ${f.by}</div><h2 class="h2">${esc(f.title)}</h2>
     <p>${esc(f.explanation)}</p><p><b>Pourquoi c'est important.</b> ${esc(f.why)}</p>
-    ${f.cleared.length ? `<p><b>Écartées :</b> ${f.cleared.map(r => r.id).join(', ')}, titres proches mais autres années et autres sources.</p>` : ''}
+    ${f.cleared.length ? `<p><b>Écartée${f.cleared.length > 1 ? 's' : ''} :</b> ${f.cleared.map(r => r.id).join(', ')}, titre proche mais autres dates : une autre innovation.</p>` : ''}
     ${impact}${form}</div>`;
   wireVerdict(f);
 }
@@ -1260,7 +1345,7 @@ function decide(f, status, reason){
   f.review = {status, reason, reviewer: S.reviewer.trim()}; f.editing = false;
   addEvent('finding_reviewed', `${f.id} ${DONE[status].toLowerCase()} par ${esc(f.review.reviewer)} : ${esc(reason)}`);
   const c = compute();
-  if (c.current !== before) addEvent('result_recalculated', `Réussites exposées recalculées : ${before} → ${c.current}. Valeur d'origine ${ORIGINAL} conservée`);
+  if (c.current !== before) addEvent('result_recalculated', `Nombre de fiches recalculé : ${before} → ${c.current}. Valeur d'origine ${ORIGINAL} conservée`);
   renderVerdict(); updateCards(); renderHud();
   const st = $('evi').querySelector('.bigst'); if (st) st.style.animation = '';
   sfx.thud(); sayFree('r_' + status);
@@ -1279,22 +1364,24 @@ function decide(f, status, reason){
 /* ============ VI. épilogue ============ */
 function renderEnd(){
   const c = compute(), F = S.findings, me = F.filter(f => f.by === 'vous').length, hold = c.status === 'inconclusive';
-  const conf = F.filter(f => f.review.status === 'confirmed').length;
-  const head = !F.length ? 'Aucun écart détecté' : hold ? 'Le chiffre reste en suspens' : c.current === ORIGINAL ? `${ORIGINAL} réussites, confirmé` : `La salle Santé expose ${c.current} réussites`;
+  const conf = F.filter(f => f.review.status === 'confirmed'), errs = conf.filter(f => f.impact).length, badges = conf.length - errs;
+  const badgeText = badges ? ` ${badges} fiche${badges > 1 ? 's gardent leur' : ' garde sa'} place, mais ${badges > 1 ? 'doivent' : 'doit'} corriger sa certitude ou ses sources.` : '';
+  const head = !F.length ? 'Aucun écart détecté' : hold ? 'Le chiffre reste en suspens' : c.current === ORIGINAL ? `${ORIGINAL} fiches, confirmé` : `La salle compte ${c.current} fiches`;
   const text = !F.length ? "PROOF n'a signalé aucun problème dans les données examinées et votre vérification le confirme. Le résultat peut être marqué comme vérifié par les contrôles."
     : hold ? "Des informations manquent. Le chiffre reste affiché, sans sceau vérifié, jusqu'à la réponse du conservateur."
-    : conf ? `Le chiffre affiché était faussé par ${conf} erreur${conf > 1 ? 's' : ''} de données. Le nouveau chiffre est affiché ; l'ancien reste au registre, avec chaque décision qui l'a changé.`
+    : errs ? `Le chiffre affiché était faussé par ${errs} erreur${errs > 1 ? 's' : ''} de données. Le nouveau chiffre est affiché ; l'ancien reste au registre, avec chaque décision qui l'a changé.${badgeText}`
+    : badges ? `Le nombre tient.${badgeText}`
     : 'Aucune erreur confirmée. Le chiffre est maintenu, et vos raisons sont consignées.';
   const caseStatus = hold ? 'En attente d’informations'
     : F.length ? 'Verdict humain consigné · contrôles terminés' : 'Aucune anomalie détectée par les contrôles';
   const decisionSummary = F.map(f => `<li><div class="case-decision-head"><b>${esc(f.title)}</b><span>${DONE[f.review.status]}</span></div><p>${esc(f.review.reason)}</p><small>${esc(f.review.reviewer)} · fiches ${f.record_ids.map(esc).join(', ')}</small></li>`).join('');
-  $('endBox').innerHTML = `<div class="eyebrow">VI · Épilogue · Salle Santé</div>
+  $('endBox').innerHTML = `<div class="eyebrow">VI · Épilogue · Salle 1 — Médecine et santé humaine</div>
     <div class="endnums"><div class="end-value"><span class="label">Valeur affichée</span><span class="number ${c.current !== ORIGINAL ? 'old' : ''}">${ORIGINAL}</span></div>${c.current !== ORIGINAL ? ic('arrow', 40) : ''}<div class="end-value"><span class="label">Après vos verdicts</span><span class="number odo" id="enum"></span></div></div>
     <div class="case-status">${caseStatus}</div>
     <h2 class="endh">${head}</h2><p class="endp">${text}</p>
     ${F.length ? `<div class="score"><div><b>${me}<span style="font-size:20px;color:var(--muted)"> / ${F.length}</span></b><span>indices trouvés par vous</span></div><div><b>${F.length}<span style="font-size:20px;color:var(--muted)"> / ${F.length}</span></b><span>signalés par PROOF</span></div><div><b>${F.filter(f => f.review.status !== 'pending').length}</b><span>verdicts signés</span></div></div>` : ''}
     ${F.length ? `<section class="casefile" aria-label="Résumé des décisions"><h3>Vos décisions et leurs justifications</h3><ol class="case-decisions">${decisionSummary}</ol></section>` : ''}
-    <div class="acts" style="justify-content:center"><button class="btn uv" type="button" id="eReplay" >${ic('replay')}Rejouer l'affaire</button>${F.length ? '<button class="btn ghost" type="button" id="eVerdicts">Revoir les verdicts</button>' : ''}<button class="btn ghost" type="button" id="eData">Essayer l'inventaire ${S.ds === 'demo' ? 'propre' : 'à anomalies'}</button></div>
+    <div class="acts" style="justify-content:center"><button class="btn uv" type="button" id="eReplay" >${ic('replay')}Rejouer l'affaire</button>${F.length ? '<button class="btn ghost" type="button" id="eVerdicts">Revoir les verdicts</button>' : ''}<button class="btn ghost" type="button" id="eData">Essayer ${S.ds === 'demo' ? 'les fiches réelles' : 'la salle à anomalies'}</button></div>
     <div class="credits"><div class="ct">Générique · le registre de l'affaire</div><ol>${S.events.map((e, i) => `<li style="animation-delay:${1.6 + i * .22}s"><span>${e.at} · ${e.type}</span><b>${e.msg}</b></li>`).join('')}</ol></div>`;
   setOdo($('enum'), ORIGINAL);
   $('eReplay').onclick = restart;
@@ -1303,7 +1390,6 @@ function renderEnd(){
 }
 
 /* ============ controls ============ */
-$('oGo').onclick = () => { audioInit(); addEvent('investigation_started', 'Enquête ouverte sur « Réussites exposées, salle Santé »'); go('case'); };
 $('oFast').onclick = () => {
   audioInit(); addEvent('investigation_started', 'Enquête ouverte en accès direct');
   S.findings.forEach(f => { if (!f.found){ f.found = true; f.by = 'PROOF'; addEvent('clue_found', `${f.id} relevé par PROOF : ${esc(f.title)}`); } });
@@ -1324,7 +1410,168 @@ paintVoice();
 $('tSfx').onclick = function(){ sfxOn = !sfxOn; this.setAttribute('aria-pressed', sfxOn); this.textContent = sfxOn ? 'Son' : 'Son coupé'; if (master) master.gain.value = sfxOn ? .5 : 0; };
 let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.scene === 'room') layoutRoom(false); }, 150); });
 
+/* ============ museum frame: the threshold and the way back ============ */
+/* The national app links here as ...index.html?return=<its URL>. Without it, "back" returns to the threshold. */
+const params = new URLSearchParams(location.search);
+const RETURN = params.get('return');
+/* ---- the drawer (three.js): a card catalogue; the Salle 1 drawer holds the fiches the number is counted from ---- */
+const Drawer3D = (() => {
+  const canvas = $('drawer3d');
+  if (!window.THREE) return null;
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({canvas, antialias:true}); } catch(e){ return null; }
+  const T = THREE;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
+  const scene = new T.Scene(); scene.background = new T.Color(0x0d0f12); scene.fog = new T.Fog(0x0d0f12, 4.5, 9);
+  const cam = new T.PerspectiveCamera(30, 1, .05, 40);
+
+  const metal = new T.MeshStandardMaterial({color:0x2e3238, metalness:.6, roughness:.45});
+  const metalDark = new T.MeshStandardMaterial({color:0x1a1d21, metalness:.5, roughness:.65});
+  const brass = new T.MeshStandardMaterial({color:0xa8865a, metalness:.85, roughness:.32});
+  const box = (w, h, d, m, x, y, z, parent) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; (parent || scene).add(o); return o; };
+  const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
+
+  // floor
+  const floor = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshStandardMaterial({color:0x101215, roughness:.95}));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -1.32; floor.receiveShadow = true; scene.add(floor);
+
+  // cabinet: 3 x 3 drawers, the middle one is Salle 1 (Médecine); the six museum salles, plus reserves
+  const DW = .64, DH = .40, GAP = .04, COLS = 3, ROWS = 3, DEPTH = 1.5;
+  const CW = COLS * DW + (COLS + 1) * GAP, CH = ROWS * DH + (ROWS + 1) * GAP;
+  const cab = new T.Group(); scene.add(cab);
+  box(CW, CH, DEPTH, metalDark, 0, 0, -DEPTH / 2, cab);
+  box(CW + .06, .04, DEPTH + .04, metal, 0, CH / 2 + .02, -DEPTH / 2, cab);      // top
+  box(CW, .5, DEPTH, metalDark, 0, -CH / 2 - .25 - .02, -DEPTH / 2, cab);         // plinth to the floor
+  const ROOMS = ['Technologie','Environnement','Espace','Société','Médecine','Énergie','Réserve A','Réserve B','Réserve C'];
+  const NUM = {Médecine:1, Technologie:2, Environnement:3, Espace:4, Société:5, Énergie:6};
+  const labelTex = (title, line) => tex(512, 176, (g, w, h) => {
+    g.fillStyle = '#ece8dc'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1c1f24'; g.font = '500 50px Sora, sans-serif'; g.fillText(title, 28, 72);
+    if (line){ g.fillStyle = '#2c3036'; g.font = '400 42px Sora, sans-serif'; g.fillText(line, 28, 140); }
+  });
+  const fronts = {};
+  ROOMS.forEach((room, i) => {
+    const c = i % COLS, r = Math.floor(i / COLS), x = -CW / 2 + GAP + DW / 2 + c * (DW + GAP), y = CH / 2 - GAP - DH / 2 - r * (DH + GAP);
+    const g = new T.Group(); g.position.set(x, y, 0); cab.add(g);
+    box(DW, DH, .04, metal, 0, 0, .02, g);
+    const isOurs = room === 'Médecine';
+    const lab = new T.Mesh(new T.PlaneGeometry(.30, .103), new T.MeshStandardMaterial({map:labelTex(room, NUM[room] ? 'Salle ' + NUM[room] + (isOurs ? ' · Aile PROOF' : '') : ''), roughness:.85}));
+    lab.position.set(0, .07, .043); g.add(lab);
+    box(.33, .012, .012, brass, 0, .07 + .058, .046, g); box(.33, .012, .012, brass, 0, .07 - .058, .046, g);
+    box(.012, .128, .012, brass, -.165, .07, .046, g); box(.012, .128, .012, brass, .165, .07, .046, g);
+    box(.16, .022, .03, brass, 0, -.1, .07, g); box(.018, .022, .05, brass, -.07, -.1, .05, g); box(.018, .022, .05, brass, .07, -.1, .05, g);
+    fronts[room] = g;
+  });
+
+  // the Salle Santé drawer body, holding the cards
+  const ours = fronts['Médecine'], IW = DW - .08, WALL = .26, LEN = 1.25;
+  box(IW, .015, LEN, metalDark, 0, -DH / 2 + .03, -LEN / 2, ours);
+  box(.012, WALL, LEN, metal, -IW / 2, -DH / 2 + .03 + WALL / 2, -LEN / 2, ours);
+  box(.012, WALL, LEN, metal, IW / 2, -DH / 2 + .03 + WALL / 2, -LEN / 2, ours);
+  box(IW, WALL, .012, metal, 0, -DH / 2 + .03 + WALL / 2, -LEN + .006, ours);
+  const recs = dataset('demo');
+  const CWD = IW - .05, CHT = .30, edge = new T.MeshStandardMaterial({color:0xd9d3c4, roughness:.95});
+  recs.forEach((r, i) => {
+    const out = false;
+    const face = tex(512, 300, (g, w, h) => {
+      g.fillStyle = out ? '#cdc6b5' : '#ebe6da'; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(28,25,37,.12)'; g.fillRect(0, 62, w, 2);
+      g.fillStyle = '#1c1925'; g.font = '500 30px "IBM Plex Mono", monospace'; g.fillText(r.id, 22, 44);
+      g.fillStyle = '#5f5969'; g.font = '400 24px Sora, sans-serif'; g.textAlign = 'right'; g.fillText(SHORT[r.f.niveau] || '—', w - 22, 42); g.textAlign = 'left';
+      g.fillStyle = '#1c1925'; g.font = '400 30px Sora, sans-serif'; g.fillText(r.f.titre.length > 28 ? r.f.titre.slice(0, 27) + '…' : r.f.titre, 22, 112);
+      g.font = '300 64px Sora, sans-serif'; g.fillText(yLabel(r.f.date), 22, 250);
+    });
+    const m = new T.Mesh(new T.BoxGeometry(CWD, CHT, .006), [edge, edge, edge, edge, new T.MeshStandardMaterial({map:face, roughness:.95}), edge]);
+    const z = -.08 - i * ((LEN - .2) / recs.length);
+    m.position.set((i % 3 - 1) * .004, -DH / 2 + .04 + CHT / 2 + (out ? -.025 : 0), z);
+    m.rotation.x = -.10 + ((i * 7) % 5 - 2) * .012;
+    m.castShadow = m.receiveShadow = true; ours.add(m);
+  });
+
+  // one lamp, warm, from the upper right
+  scene.add(new T.HemisphereLight(0x8a93a0, 0x0d0f12, .10));
+  const lamp = new T.SpotLight(0xffe6c2, 4.2, 9, .27, .6, 2);
+  lamp.position.set(.7, 2.5, 2.1); lamp.target.position.set(0, -.05, .45); scene.add(lamp, lamp.target);
+  lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.bias = -.0004; lamp.shadow.radius = 4;
+  const fill = new T.DirectionalLight(0x8c96a6, .06); fill.position.set(-3, 1.5, 2); scene.add(fill);
+
+  // camera paths
+  const SHOTS = {
+    start: {pos:[1.9, 1.55, 4.9], look:[0, -.12, .3], drawer:.45},
+    rest:  {pos:[1.4, 1.3, 3.9], look:[0, -.16, .4], drawer:.78},
+    dive:  {pos:[.04, 1.05, .95], look:[0, -.22, -.12], drawer:1.0},
+  };
+  const v = (a) => new T.Vector3(...a);
+  let cur = {pos:v(SHOTS.start.pos), look:v(SHOTS.start.look), drawer:SHOTS.start.drawer}, tween = null, running = false, w = 0, h = 0;
+  const ease = t => 1 - Math.pow(1 - t, 4), easeInOut = t => t < .5 ? 8 * t ** 4 : 1 - Math.pow(-2 * t + 2, 4) / 2;
+  function to(shot, ms, fn, done){
+    const from = {pos:cur.pos.clone(), look:cur.look.clone(), drawer:cur.drawer}, t0 = performance.now();
+    tween = now => {
+      const k = reduce ? 1 : Math.min(1, (now - t0) / ms), e = fn(k);
+      cur.pos.lerpVectors(from.pos, v(shot.pos), e); cur.look.lerpVectors(from.look, v(shot.look), e); cur.drawer = from.drawer + (shot.drawer - from.drawer) * e;
+      if (k >= 1){ tween = null; done && done(); }
+    };
+  }
+  function size(){
+    const W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !H) return;
+    if (W === w && H === h) return; w = W; h = H;
+    renderer.setSize(W, H, false); cam.aspect = W / H;
+    if (W > 900) cam.setViewOffset(W, H, -W * .2, 0, W, H);          // scene to the right of the text
+    else cam.setViewOffset(W, H, 0, -H * .2, W, H);                  // scene below the text
+    cam.fov = W > 900 ? 27 : 38; cam.updateProjectionMatrix();
+  }
+  function frame(now){
+    if (!running) return;
+    size(); if (tween) tween(now);
+    ours.position.z = cur.drawer; cam.position.copy(cur.pos); cam.lookAt(cur.look);
+    renderer.render(scene, cam); requestAnimationFrame(frame);
+  }
+  return {
+    show(){ cur = {pos:v(SHOTS.start.pos), look:v(SHOTS.start.look), drawer:SHOTS.start.drawer}; to(SHOTS.rest, 2600, ease);
+            if (!running){ running = true; requestAnimationFrame(frame); } },
+    open(done){ to(SHOTS.dive, 1500, easeInOut, done); },
+    stop(){ running = false; },
+  };
+})();
+const gate = $('gate');
+if (!Drawer3D) gate.classList.add('no3d');
+let gateT = 0;
+function showGate(){
+  clearTimeout(gateT);
+  gate.classList.remove('through', 'gone'); gate.hidden = false;
+  gate.querySelectorAll('.g-copy>*').forEach(el => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+  if (Drawer3D) (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => Drawer3D.show());
+}
+function hideGate(){
+  if (gate.hidden) return;
+  gate.classList.add('gone');                       /* fades out over the next chapter's title card */
+  gateT = setTimeout(() => { gate.hidden = true; gate.classList.remove('through'); Drawer3D && Drawer3D.stop(); }, reduce ? 0 : 520);
+}
+function enterWing(){
+  if (gate.hidden || gate.classList.contains('through') || gate.classList.contains('gone')) return;
+  audioInit(); sfx.deal();
+  addEvent('investigation_started', 'Enquête ouverte sur « Nombre de fiches, Salle 1 — Médecine et santé humaine »');
+  gate.classList.add('through');                    /* the drawer slides out and the camera dips into the cards */
+  if (Drawer3D) Drawer3D.open(() => go('case')); else go('case');
+}
+document.querySelectorAll('.museum-link').forEach(a => {
+  if (RETURN) a.href = RETURN;
+  else a.addEventListener('click', e => { e.preventDefault(); if (gate.hidden) go('open', {inter:false}); });
+});
+$('gEnter').onclick = enterWing;
+document.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  const atGate = !gate.hidden && !gate.classList.contains('gone');
+  if (atGate && e.key === 'Enter' && !/A|BUTTON/.test(document.activeElement?.tagName)){ e.preventDefault(); enterWing(); }
+  else if (atGate && e.key === '2') $('oFast').click();
+  else if (e.key === 'm' || e.key === 'M') document.querySelector('.museum-link').click();
+});
+
 init('demo');
-go('open', {inter:false});
+/* ?gate=0 skips the corridor and starts at chapter II (for testing) */
+if (params.get('gate') === '0'){ gate.hidden = true; go('case', {inter:false}); }
+else go('open', {inter:false});
 })();
 </script>
