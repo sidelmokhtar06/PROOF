@@ -1,7 +1,10 @@
 /* PROOF Nocturne · Talking to the PROOF API. The page works without it; Vera's online checks need it. */
 /* ============ api ============ */
 /* ?api=https://your-api.example/api to point at a deployed backend. Locally: python manage.py runserver */
-const API_BASE = (new URLSearchParams(location.search).get('api') || 'http://localhost:8000/api').replace(/\/+$/, '');
+/* Deployed (Netlify): the Render API. Opened locally or from a file: the dev server. */
+const API_BASE = (new URLSearchParams(location.search).get('api')
+  || (['localhost', '127.0.0.1', ''].includes(location.hostname) ? 'http://localhost:8000/api' : 'https://proof-api-yvol.onrender.com/api')
+).replace(/\/+$/, '');
 
 /* A random id per visit: Vera's rate limit counts visits, not wifi networks (everyone at the event shares one). */
 const VISIT_ID = (() => {
