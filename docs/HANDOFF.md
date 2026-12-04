@@ -2,7 +2,7 @@
 
 Everything a new person or AI assistant needs to continue the project without the earlier chat history. Read this first, then [`DATA_AUDIT.md`](DATA_AUDIT.md) (the data, checked against the organisers' PDF), [`TEAM_PLAN.md`](TEAM_PLAN.md) and [`API_CONTRACT.md`](API_CONTRACT.md).
 
-Last updated: 3 Dec 2026, evening (data audit, replay framing).
+Last updated: 3 Dec 2026, late (provider failover implementation).
 
 ## 1. The project in one paragraph
 
@@ -211,7 +211,7 @@ Idea agreed earlier, not started: a general `verify(result, source_records, vali
 
 Agreed with the user: Vera **searches online by herself** to check what fiches say, and the **code** decides what holds. The rules (count) stay; this is a second question: "les fiches disent-elles vrai ?".
 
-- **Model:** `nvidia/nemotron-3.5-super-vl:free` on OpenRouter (user's choice: only this free NVIDIA model), reasoning off, ~1.6 s per turn. Free quota ≈ 50 requests/day per account, shared by all free models; one question ≈ 3–5 requests. Google AI Studio was tried: the key is valid but the free tier is refused for this project (403), so it is not used.
+- **Original model choice:** `nvidia/nemotron-3.5-super-vl:free` on OpenRouter (free NVIDIA model), reasoning off, ~1.6 s per turn. That was the single provider before the provider resilience update below. At the time, an earlier Google AI Studio key received 403 for this project. The newer local Gemini key has not been tested.
 - **Search tools** the model chooses from: `chercher_wikipedia` (free), `chercher_web` (Tavily, ~1,000 free credits/month), `lire_page` (public http(s) only, no local addresses). Max 3 search rounds.
 - **The code overrules the AI:** a quote counts only for the words really on a page Vera read (`verified_quote`; the rest is trimmed), a date counts only if the verified words contain it; each fiche date is compared by code (same year = `corroborated`, ±1 = `to_qualify`, more = `contradicted`, no verified proof = `unsupported`); sources rated `reference` / `press` / `other`. Projections and scenarios return `not_checkable` without calling the AI. An AI answer never changes a count or a finding. Shape: `docs/API_CONTRACT.md` (VeraAnswer), example `contracts/mock/vera_ask.json` (a real run on M-07).
 - **Tests:** `proof/test_vera.py`, fake model and pages, no quota spent. 44 tests pass.
@@ -232,6 +232,12 @@ Agreed with the user: Vera **searches online by herself** to check what fiches s
 - `js/archiviste.js` + the `#ask` panel in `index.html` + styles at the end of `css/proof.css`: "Demander à l'archiviste" (`/` or Outils menu, Escape closes). A fiche number in the question (`M-07`) checks that fiche. Live search log → seal + answer + one seal per date + source slips (quality, quote, "coupée"/"retirée") → the log folds into "N recherches · X s". If the code overrules the AI, it says so. API down: "Les archives externes sont fermées cette nuit".
 - **Run locally:** `cd backend && .venv/bin/python manage.py runserver` and `python3 -m http.server 5173 --directory frontend/prototype`, then open `http://localhost:5173/?gate=0` and press `/`. In DEBUG every origin is allowed (CORS); in production set `CORS_ALLOWED_ORIGINS`.
 - Tested in Chromium (desktop and phone): stream, cache, Escape, API down, no page errors.
+
+### Provider resilience (3 Dec, late)
+- Vera now tries Gemini `gemini-3.8-flash` first when `GEMINI_API_KEY` is configured, then switches once to the existing OpenRouter model on access errors, rate limits, timeouts, network errors or provider failures. The visitor sees the switch in the live search log. Evidence validation and the `VeraAnswer` shape are unchanged.
+- Both providers use the same free only daily call budget. If neither can answer, a saved fiche check is used when available; otherwise Vera reports that the archives are unavailable. Free tier provider limits can still affect both services.
+- The Gemini key must be named `GEMINI_API_KEY` in the backend environment. The local key is currently stored under the label `Gemini API Key`, which the backend does not read. No live Gemini request has been made, so key validity and project access are still unknown.
+- Provider tests use mocked responses. The live M-08 check remains a manual follow up after the environment variable is corrected and Gemini API access is confirmed in AI Studio.
 
 ### Agreed design for the page (still to build)
 - Vera *is* the AI: no chatbot window, no sparkles, no robot. A 4th tool **"Enquête externe"** (key 4) turns a card over; the search `steps` appear one by one; **source slips** slide onto the table with a seal.

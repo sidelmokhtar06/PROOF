@@ -183,6 +183,8 @@ def vera_ask(request):
     fiche_id = request.data.get("fiche_id") or None
     if not question or len(question) > 500:
         return error("invalid_input", "question is required (500 characters max).", 400)
+    if vera.contains_personal_contact(question):
+        return error("invalid_input", "Questions cannot include email addresses or phone numbers.", 400)
     if fiche_id and not vera.fiche_by_id(fiche_id):
         return not_found("Fiche")
     key = "vera:" + hashlib.sha256(f"{fiche_id}|{vera.norm(question)}".encode()).hexdigest()

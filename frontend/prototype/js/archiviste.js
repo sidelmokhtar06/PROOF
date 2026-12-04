@@ -51,6 +51,7 @@ async function submitAsk(question){
   try {
     const a = await askVera(question, {ficheId, signal:ctl.signal, onEvent: e => {
       if (e.type === 'thinking') logLine(e.turn === 1 ? 'Vera lit la question…' : 'Vera compare ce qu’elle a trouvé…');
+      else if (e.type === 'provider_fallback') logLine('Gemini est indisponible. Vera essaie OpenRouter.');
       else if (e.type === 'search') logLine(`<b>${TOOL_NAME[e.tool] || e.tool}</b> · « ${esc(e.input)} » <span class="st">…</span>`, e.tool + '|' + e.input);
       else if (e.type === 'step'){
         const li = [...askLog.children].find(x => x.dataset.k === e.tool + '|' + e.input && !x.dataset.done);

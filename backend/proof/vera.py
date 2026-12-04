@@ -13,6 +13,7 @@ confirm the future. How Vera talks lives in vera_instructions.md, which anyone c
 """
 import ipaddress
 import json
+import logging
 import os
 import re
 import socket
@@ -32,6 +33,7 @@ from .subject import FICHES, FUTURE_LEVELS, PLANTED
 INSTRUCTIONS = Path(__file__).with_name("vera_instructions.md")
 LLM_URL = os.environ.get("VERA_LLM_URL", "https://openrouter.ai/api/v1/chat/completions")
 MODEL = os.environ.get("VERA_MODEL", "nvidia/nemotron-3.5-super-vl:free")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 MAX_SEARCH_ROUNDS = 3   # model turns that may search; parallel searches in one turn count once
 MAX_MODEL_CALLS = 6
 UA = "PROOF-museum-checker/0.1"
@@ -58,10 +60,29 @@ class VeraUnavailable(Exception):
     """The model or the search can't be reached (no key, quota, network). The page falls back to saved results."""
 
 
+class ProviderUnavailable(VeraUnavailable):
+    def __init__(self, provider, category, retryable):
+        super().__init__(f"{provider} unavailable: {category}")
+        self.provider = provider
+        self.category = category
+        self.retryable = retryable
+
+
+log = logging.getLogger(__name__)
+LLM_DEADLINE = threading.local()
+
+
 # --- helpers --------------------------------------------------------------------------------------
 
 def fiche_by_id(fid):
     return next((f for f in FICHES if f["id"] == fid), None) or PLANTED.get(fid)
+
+
+def contains_personal_contact(text):
+    email = re.search(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b", text)
+    phone = re.search(r"(?<!\w)(?:\+\d{1,3}[\s().-]?|0)[1-9](?:[\s().-]?\d){7,12}(?!\w)", text)
+    north_american_phone = re.search(r"(?<!\w)\d{3}[-. ]\d{3}[-. ]\d{4}(?!\w)", text)
+    return bool(email or phone or north_american_phone)
 
 
 def fiche_years(fiche):
@@ -283,21 +304,193 @@ def _spend_call():
         raise VeraUnavailable("The AI budget for today is used up.")
 
 
+def _request_timeout(maximum=60):
+    deadline = getattr(LLM_DEADLINE, "value", None)
+    if deadline is None:
+        return maximum
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise ProviderUnavailable("AI", "timeout", True)
+    return min(maximum, remaining)
+
+
+def _provider_error(provider, status):
+    if status in (401, 403):
+        category, retryable = "access_denied", True
+    elif status == 429:
+        category, retryable = "rate_limited", True
+    elif status >= 500:
+        category, retryable = "provider_unavailable", True
+    else:
+        category, retryable = "invalid_request", False
+    log.warning("Vera provider failure provider=%s category=%s status=%s", provider, category, status)
+    return ProviderUnavailable(provider, category, retryable)
+
+
+def _openai_messages(messages):
+    return [{key: value for key, value in message.items() if key != "_gemini_parts"}
+            for message in messages]
+
+
+def _gemini_contents(messages):
+    contents, system, tool_names = [], [], {}
+    for message in messages:
+        role = message.get("role")
+        content = message.get("content")
+        if role == "system":
+            if content:
+                system.append(str(content))
+            continue
+        if role == "assistant":
+            if message.get("_gemini_parts"):
+                parts = message["_gemini_parts"]
+            else:
+                parts = [{"text": str(content)}] if content else []
+                for call in message.get("tool_calls", []):
+                    fn = call["function"]
+                    try:
+                        args = json.loads(fn.get("arguments") or "{}")
+                    except json.JSONDecodeError:
+                        raise ProviderUnavailable("gemini", "invalid_request", False)
+                    if not isinstance(args, dict):
+                        raise ProviderUnavailable("gemini", "invalid_request", False)
+                    parts.append({"functionCall": {"name": fn["name"], "args": args}})
+                    tool_names[call.get("id")] = fn["name"]
+            if parts:
+                contents.append({"role": "model", "parts": parts})
+        elif role == "tool":
+            name = message.get("name") or tool_names.get(message.get("tool_call_id"))
+            if not name:
+                raise ProviderUnavailable("gemini", "invalid_request", False)
+            try:
+                result = json.loads(content) if isinstance(content, str) else content
+            except json.JSONDecodeError:
+                result = {"result": content}
+            contents.append({"role": "user", "parts": [
+                {"functionResponse": {"name": name, "response": result if isinstance(result, dict)
+                                      else {"result": result}}}
+            ]})
+        elif content:
+            contents.append({"role": "user", "parts": [{"text": str(content)}]})
+    return contents, system
+
+
+def _gemini_tools():
+    declarations = []
+    for tool in TOOLS:
+        fn = tool.get("function", tool)
+        if fn.get("name"):
+            declarations.append({key: fn[key] for key in ("name", "description", "parameters") if key in fn})
+    return [{"functionDeclarations": declarations}] if declarations else []
+
+
+def call_gemini_llm(messages):
+    """Call Gemini's native API and normalize its response to Vera's tool loop."""
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise ProviderUnavailable("gemini", "not_configured", True)
+    _spend_call()
+    contents, system = _gemini_contents(messages)
+    body = {
+        "contents": contents,
+        "tools": _gemini_tools(),
+        "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1500},
+    }
+    if system:
+        body["systemInstruction"] = {"parts": [{"text": "\n".join(system)}]}
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    try:
+        raw = _get(url, body, {"x-goog-api-key": key}, timeout=_request_timeout())
+        data = json.loads(raw)
+    except urllib.error.HTTPError as e:
+        raise _provider_error("gemini", e.code) from e
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+        log.warning("Vera provider failure provider=gemini category=network_error")
+        raise ProviderUnavailable("gemini", "network_error", True) from e
+    candidates = data.get("candidates") or []
+    if not candidates:
+        raise ProviderUnavailable("gemini", "provider_unavailable", True)
+    parts = candidates[0].get("content", {}).get("parts", [])
+    text = "".join(part.get("text", "") for part in parts if isinstance(part.get("text"), str))
+    calls = []
+    for index, part in enumerate(parts):
+        fn = part.get("functionCall")
+        if fn and fn.get("name"):
+            calls.append({"id": fn.get("id") or f"gemini-call-{index}", "type": "function",
+                          "function": {"name": fn["name"],
+                                       "arguments": json.dumps(fn.get("args") or {}, ensure_ascii=False)}})
+    return {"role": "assistant", "content": text or None, "tool_calls": calls, "_gemini_parts": parts}
+
+
 def call_llm(messages):
-    """One model turn. Returns the assistant message (OpenAI format)."""
+    """One OpenRouter model turn. Returns the assistant message (OpenAI format)."""
     key = os.environ.get("OPENROUTER_API_KEY")
     if not key:
-        raise VeraUnavailable("OPENROUTER_API_KEY is not set.")
+        raise ProviderUnavailable("openrouter", "not_configured", False)
     _spend_call()
-    body = {"model": MODEL, "messages": messages, "tools": TOOLS, "tool_choice": "auto",
+    body = {"model": MODEL, "messages": _openai_messages(messages), "tools": TOOLS, "tool_choice": "auto",
             "temperature": 0.2, "reasoning": {"enabled": False}, "max_tokens": 1500}
     try:
-        d = json.loads(_get(LLM_URL, body, {"Authorization": "Bearer " + key}, timeout=60))
+        d = json.loads(_get(LLM_URL, body, {"Authorization": "Bearer " + key},
+                            timeout=_request_timeout()))
+    except urllib.error.HTTPError as e:
+        raise _provider_error("openrouter", e.code) from e
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
-        raise VeraUnavailable(f"Model unreachable: {e}") from e
+        log.warning("Vera provider failure provider=openrouter category=network_error")
+        raise ProviderUnavailable("openrouter", "network_error", True) from e
     if "error" in d or not d.get("choices"):
-        raise VeraUnavailable(f"Model error: {str(d.get('error', d))[:200]}")
+        raise ProviderUnavailable("openrouter", "provider_unavailable", True)
     return d["choices"][0]["message"]
+
+
+class ProviderRouter:
+    """Use Gemini first and switch once to OpenRouter for this question."""
+
+    def __init__(self, on_event=None):
+        if os.environ.get("GEMINI_API_KEY"):
+            self.provider = "gemini"
+            self.model = GEMINI_MODEL
+        else:
+            log.info("Vera provider failure provider=gemini category=not_configured")
+            self.provider = "openrouter"
+            self.model = MODEL
+        self.switched = False
+        self.on_event = on_event
+        self.deadline = time.monotonic() + 40
+
+    def __call__(self, messages):
+        previous_deadline = getattr(LLM_DEADLINE, "value", None)
+        LLM_DEADLINE.value = self.deadline
+        try:
+            if time.monotonic() >= self.deadline:
+                raise VeraUnavailable("Vera request deadline exceeded.")
+            if self.provider == "openrouter":
+                try:
+                    return call_llm(messages)
+                except ProviderUnavailable as e:
+                    log.warning("Vera providers exhausted provider=%s category=%s", e.provider, e.category)
+                    raise VeraUnavailable("No AI provider is available.") from e
+            try:
+                return call_gemini_llm(messages)
+            except ProviderUnavailable as e:
+                if not e.retryable or self.switched:
+                    raise VeraUnavailable("Gemini is unavailable.") from e
+                self.provider = "openrouter"
+                self.model = MODEL
+                self.switched = True
+                log.warning("Vera failover from=gemini to=openrouter category=%s", e.category)
+                if self.on_event:
+                    self.on_event({"type": "provider_fallback", "from_provider": "gemini",
+                                   "to_provider": "openrouter", "reason": e.category})
+                try:
+                    return call_llm(messages)
+                except ProviderUnavailable as backup_error:
+                    log.warning("Vera providers exhausted provider=%s category=%s",
+                                backup_error.provider, backup_error.category)
+                    raise VeraUnavailable("No AI provider is available.") from backup_error
+        finally:
+            LLM_DEADLINE.value = previous_deadline
 
 
 # --- the loop -------------------------------------------------------------------------------------
@@ -527,11 +720,21 @@ def answer(question, fiche_id=None, llm=None, session=None, on_event=None):
                 "answer": f"Non vérifiable : {fiche['id']} est une projection ({fiche['fields']['niveau']}). "
                           "Aucune source ne peut encore confirmer l'avenir ; je peux vérifier où en est la recherche aujourd'hui."}
     session = session or Session(on_event)
-    proposal = run_agent(question, fiche, session, llm)
+    router = None
+    if llm is None:
+        router = ProviderRouter(on_event)
+        llm = router
+    try:
+        proposal = run_agent(question, fiche, session, llm)
+    finally:
+        if router:
+            LLM_DEADLINE.value = None
     evidence = check_evidence(proposal, session, fiche)
     model_status = STATUS.get(proposal.get("statut"), "not_found")
     dates = [date_verdict(y, evidence, model_status) for y in fiche_years(fiche)] if fiche else []
     status, strength = overall(model_status, evidence, dates)
+    if router:
+        base["model"] = router.model
     return {**base, "status": status, "strength": strength, "model_status": model_status,
             "answer": str(proposal.get("reponse") or "")[:600], "evidence": evidence, "dates": dates,
             "steps": session.steps}
