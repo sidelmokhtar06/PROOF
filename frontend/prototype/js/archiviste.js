@@ -13,8 +13,9 @@ const SEALS = {
 };
 const TOOL_NAME = {chercher_wikipedia:'Wikipédia', chercher_web:'Web', lire_page:'Lecture'};
 const QUALITY = {reference:'Source de référence', press:'Presse', other:'Autre source'};
-/* The first two are checked ahead of time (manage.py vera_precheck): instant, no AI call. */
+/* The fiche questions are checked ahead of time (manage.py vera_precheck): instant, no AI call. */
 const ASK_SUGG = [
+  'D’où vient ce chiffre ?',          /* answered in the page from PROOF's own data (veralocal.js) */
   'La fiche M-07 est-elle exacte ?',
   'La fiche M-03 est-elle exacte ?',
   'La fiche M-14 peut-elle être vérifiée aujourd’hui ?',
@@ -92,10 +93,13 @@ async function submitAsk(question){
   const ficheId = named || ctxFiche;
   askQ.value = ''; grow();
   bubble('me', `<p>${esc(question)}</p>${ficheId && !named ? `<span class="meta">à propos de ${esc(ficheId)}</span>` : ''}`);
+  asked++; $('askReset').hidden = false;
+  /* questions about PROOF's own data are answered in the page (veralocal.js): instant, no AI call */
+  const loc = typeof veraLocal === 'function' ? veraLocal(question, ficheId, !!named) : null;
+  if (loc){ renderLocal(bubble('vera', ''), loc); return; }
   const msg = bubble('vera pending', `<ol class="ask-log"><li>Je lis votre question…</li></ol>`), log = msg.querySelector('.ask-log');
   const line = (html, key) => { const li = document.createElement('li'); li.innerHTML = html; if (key) li.dataset.k = key; log.append(li); thread.scrollTop = thread.scrollHeight; return li; };
   const ctl = askCtl = new AbortController(); setBusy(true);
-  asked++; $('askReset').hidden = false;
   const t0 = performance.now();
   try {
     const a = await askVera(question, {ficheId, signal:ctl.signal, onEvent: e => {
@@ -147,6 +151,19 @@ function renderAnswer(msg, a, ms){
     <p class="meta">${a.cached ? 'Déjà vérifiée · ' + new Date(a.checked_at).toLocaleString('fr-FR') : 'Vérifié en ' + (ms / 1000).toFixed(1) + ' s'}${a.model ? ' · ' + esc(a.model.split('/').pop()) : ''}</p>`;
   if (a.fiche_id && S.scene === 'room') ping([a.fiche_id]);
   if (typeof noteAnswer === 'function') noteAnswer(a);   /* the table's notes (veranotes.js) learn it too */
+}
+
+/* An answer from PROOF's own data: no seal (nothing was checked online), the rows the engine found, and an offer to
+   check the fiche online when that makes sense. */
+function renderLocal(msg, a){
+  const rows = (a.rows || []).map(r => `<li><span class="k">${esc(r.kind)}</span><span class="t">${esc(r.title)}${r.ids ? ` <span class="meta">${r.ids.map(esc).join(' · ')}</span>` : ''}</span><span class="v">${esc(r.impact)}${r.review ? `<small>${esc(r.review)}</small>` : ''}</span></li>`).join('');
+  msg.innerHTML = `<span class="ask-src">Données du musée · sans recherche en ligne</span>
+    ${a.text.map(p => `<p class="ask-a">${esc(p)}</p>`).join('')}
+    ${rows ? `<ol class="ask-rows">${rows}</ol>` : ''}
+    ${a.online ? `<div class="ask-sugg"><button type="button" class="chip">La fiche ${esc(a.online)} est-elle exacte ?</button></div>` : ''}`;
+  if (a.ids?.length && S.scene === 'room') ping(a.ids);
+  sfx.tick?.();
+  thread.scrollTop = thread.scrollHeight;
 }
 
 /* ---- wiring ---- */
