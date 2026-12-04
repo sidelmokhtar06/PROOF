@@ -86,10 +86,22 @@ function setBusy(on){
     : '<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
 }
 
+const isFollowUp = q => {
+  /* "a-t-elle", "est-il": question inversion, not a pronoun pointing back at the fiche */
+  const n = ' ' + q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/-(t-)?(elles?|ils?)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ') + ' ';
+  return n.trim().split(' ').length <= 4
+    || /^ (et|mais|alors|donc|pourquoi|comment) /.test(n)
+    || / (elle|il|ca|cela|celle|celle ci|cette fiche|la fiche|sa|son|ses|leur|leurs) /.test(n);
+};
+
 async function submitAsk(question){
   question = question.trim(); if (!question || askCtl) return;
   const named = (question.toUpperCase().match(/\b([A-Z]-\d{2})\b/) || [])[1] || null;
   if (named) setCtx(named);
+  /* The chip carries over only to a real follow-up ("et sa date ?", "elle vient d'où ?", a few words). A question with
+     its own subject ("Qui a découvert les cellules iPS ?") clears it: sent with the fiche, the code would judge the
+     answer against that fiche's dates. */
+  else if (ctxFiche && !isFollowUp(question)) setCtx(null);
   const ficheId = named || ctxFiche;
   askQ.value = ''; grow();
   bubble('me', `<p>${esc(question)}</p>${ficheId && !named ? `<span class="meta">à propos de ${esc(ficheId)}</span>` : ''}`);
