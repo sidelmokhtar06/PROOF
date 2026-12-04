@@ -20,14 +20,18 @@ function apiWarm(){
    The answer streams in: onEvent gets {type:'thinking'|'search'|'step', ...} while Vera works, so the page
    can show each search as it happens. Rejects with {code, message}: offline, timeout, rate_limited,
    vera_unavailable, invalid_input, not_found. Shapes: docs/API_CONTRACT.md (VeraAnswer). */
-async function askVera(question, {ficheId = null, onEvent = () => {}, signal, timeout = 45000} = {}){
+/* The replay the table is showing: Vera checks the fiches as the visitor sees them (M-03 without its sources,
+   M-14 labelled "Technologie existante"), never the untouched originals, so she can't contradict the table. */
+const proofScenario = () => (typeof S !== 'undefined' && S && S.ds === 'clean') ? 'propre' : 'complet';
+
+async function askVera(question, {ficheId = null, onEvent = () => {}, signal, timeout = 45000, scenario = proofScenario()} = {}){
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort('timeout'), timeout);
   signal?.addEventListener('abort', () => ctl.abort('cancel'));
   try {
     const res = await fetch(`${API_BASE}/vera/ask/`, {
       method:'POST', signal:ctl.signal,
       headers:{'Content-Type':'application/json', 'Accept':'application/x-ndjson', 'X-Proof-Visitor':VISIT_ID},
-      body:JSON.stringify({question, fiche_id:ficheId}),
+      body:JSON.stringify({question, fiche_id:ficheId, scenario}),
     });
     if (!res.ok){
       let body = {}; try { body = await res.json(); } catch {}

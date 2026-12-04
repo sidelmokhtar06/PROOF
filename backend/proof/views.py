@@ -181,24 +181,27 @@ def vera_ask(request):
     that has a saved check, that check is returned with `fallback: true`."""
     question = str(request.data.get("question") or "").strip()
     fiche_id = request.data.get("fiche_id") or None
+    scenario = request.data.get("scenario") or None
+    if not vera.valid_scenario(scenario):
+        return error("invalid_input", "Unknown scenario.", 400)
     if not question or len(question) > 500:
         return error("invalid_input", "question is required (500 characters max).", 400)
     if vera.contains_personal_contact(question):
         return error("invalid_input", "Questions cannot include email addresses or phone numbers.", 400)
     if fiche_id and not vera.fiche_by_id(fiche_id):
         return not_found("Fiche")
-    key = _vera_key(fiche_id, question)
+    key = _vera_key(fiche_id, question, scenario)
     stream = "application/x-ndjson" in request.headers.get("Accept", "")
-    known = cache.get(key) or vera.saved_answer(fiche_id, question)
+    known = None if vera.code_says(fiche_id, scenario) else cache.get(key) or vera.saved_answer(fiche_id, question, scenario)
     if known:  # instant, no AI call
         known = {**known, "cached": True}
         return _ndjson(iter([{"type": "answer", "answer": known}])) if stream else Response(known)
     if stream:
-        return _ndjson(_vera_events(question, fiche_id, key))
+        return _ndjson(_vera_events(question, fiche_id, key, scenario))
     try:
-        body = vera.answer(question, fiche_id)
+        body = vera.answer(question, fiche_id, scenario=scenario)
     except vera.VeraUnavailable as e:
-        fallback = _fallback(fiche_id)
+        fallback = _fallback(fiche_id, scenario)
         return Response(fallback) if fallback else error("vera_unavailable", f"Vera can't search right now: {e}", 503)
     cache.set(key, body, VERA_CACHE_SECONDS)
     return Response(body)
@@ -208,28 +211,35 @@ vera_ask.cls.throttle_scope = "vera"
 VERA_CACHE_SECONDS = 6 * 3600
 
 
-def _vera_key(fiche_id, question):
-    return "vera:" + hashlib.sha256(f"{fiche_id}|{vera.norm(question)}".encode()).hexdigest()
+def _vera_key(fiche_id, question, scenario=None):
+    """The same question on the same fiche shares one answer, unless the replay changes that fiche."""
+    fid = f"{fiche_id}@{scenario}" if scenario and fiche_id and vera.replay_changes_check(fiche_id, scenario) else fiche_id
+    return "vera:" + hashlib.sha256(f"{fid}|{vera.norm(question)}".encode()).hexdigest()
 
 
 @api_view(["GET"])
 def vera_checks(request):
     """What Vera already knows about each fiche, without calling the AI: the checks saved ahead of time,
     overridden by the same check asked live in the last 6 hours (by any visitor). The page reads it once
-    so hovering a card can show Vera's notes for free. Optional `?ids=M-01,M-07`."""
+    so hovering a card can show Vera's notes for free. Optional `?ids=M-01,M-07` and `?scenario=complet`
+    (checks of the fiches as that replay shows them)."""
+    scenario = request.query_params.get("scenario") or None
+    if not vera.valid_scenario(scenario):
+        return error("invalid_input", "Unknown scenario.", 400)
     ids = [i for i in request.query_params.get("ids", "").split(",") if i] or         [f["id"] for f in vera.FICHES] + list(vera.PLANTED)
     ids = [i for i in ids if vera.fiche_by_id(i)][:200]
-    checks = {i: a for i, a in vera.saved_checks().items() if i in ids}
-    live = cache.get_many([_vera_key(i, vera.precheck_question(i)) for i in ids])
+    checks = {i: a for i, a in vera.saved_checks().items() if i in ids and vera.saved_answer(i, None, scenario)}
+    keys = {i: _vera_key(i, vera.precheck_question(i), scenario) for i in ids}
+    live = cache.get_many(list(keys.values()))
     for i in ids:
-        a = live.get(_vera_key(i, vera.precheck_question(i)))
+        a = None if vera.code_says(i, scenario) else live.get(keys[i])
         if a:
             checks[i] = a
     return Response({"checks": {i: {**a, "cached": True} for i, a in checks.items()}})
 
 
-def _fallback(fiche_id):
-    saved = vera.saved_answer(fiche_id)
+def _fallback(fiche_id, scenario=None):
+    saved = vera.saved_answer(fiche_id, None, scenario)
     return {**saved, "cached": True, "fallback": True} if saved else None
 
 
@@ -242,18 +252,18 @@ def _ndjson(events):
     return res
 
 
-def _vera_events(question, fiche_id, key):
+def _vera_events(question, fiche_id, key, scenario=None):
     """start → thinking / search / step … → answer (or error). Vera runs in a thread; events come through a queue."""
     events = queue.Queue()
 
     def fail(message):
-        fallback = _fallback(fiche_id)
+        fallback = _fallback(fiche_id, scenario)
         events.put({"type": "answer", "answer": fallback} if fallback else
                    {"type": "error", "error": {"code": "vera_unavailable", "message": message}})
 
     def work():
         try:
-            body = vera.answer(question, fiche_id, on_event=events.put)
+            body = vera.answer(question, fiche_id, on_event=events.put, scenario=scenario)
             cache.set(key, body, VERA_CACHE_SECONDS)
             events.put({"type": "answer", "answer": body})
         except vera.VeraUnavailable as e:

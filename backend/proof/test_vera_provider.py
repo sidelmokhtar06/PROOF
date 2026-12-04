@@ -124,7 +124,7 @@ class ProviderFallbackStreamTests(TestCase):
         answer = {"status": "corroborated", "answer": "Les dates concordent.",
                   "dates": [], "evidence": [], "steps": []}
 
-        def fake_answer(question, fiche_id=None, on_event=None):
+        def fake_answer(question, fiche_id=None, on_event=None, scenario=None):
             on_event({"type": "provider_fallback", "from_provider": "gemini",
                       "to_provider": "openrouter", "reason": "rate_limited"})
             return answer

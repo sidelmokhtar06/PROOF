@@ -19,7 +19,7 @@ const vnAsked = {};         /* id -> when the server was last asked about it */
 async function vnFetch(ids){
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
   try {
-    const res = await fetch(`${API_BASE}/vera/checks/?ids=${encodeURIComponent(ids.join(','))}`, {signal:ctl.signal, headers:{'X-Proof-Visitor':VISIT_ID}});
+    const res = await fetch(`${API_BASE}/vera/checks/?ids=${encodeURIComponent(ids.join(','))}&scenario=${proofScenario()}`, {signal:ctl.signal, headers:{'X-Proof-Visitor':VISIT_ID}});
     if (!res.ok){
       console.warn(res.status === 404
         ? `PROOF: ${API_BASE}/vera/checks/ is missing. The backend predates Vera's notes: restart it.`
@@ -44,16 +44,36 @@ function vnLoad(){
 function vnRefresh(id){
   return performance.now() - (vnAsked[id] || -Infinity) < 8000 ? Promise.resolve(true) : vnFetch([id]);
 }
+/* Vera's notes belong to one dataset: switching between the replay and the real fiches starts a fresh notebook
+   (M-14 is "Technologie existante" in one, a 2046 scenario in the other) */
+let vnDs = null;
+function vnSync(){
+  if (vnDs === S.ds) return;
+  vnDs = S.ds; vnLive?.ctl.abort(); vnClose(true);
+  Object.keys(vnMemo).forEach(k => delete vnMemo[k]); Object.keys(vnAsked).forEach(k => delete vnAsked[k]);
+  vnSeen.clear(); vnChecks = null;
+}
 /* called by the chat when it answers the saved question about a fiche */
-function noteAnswer(a){ if (a && a.fiche_id && a.question && vnNorm(a.question) === vnNorm(vnQuestion(a.fiche_id))) { vnMemo[a.fiche_id] = a; vnPin(a.fiche_id); } }
+function noteAnswer(a){ vnSync(); if (a && a.fiche_id && a.question && vnNorm(a.question) === vnNorm(vnQuestion(a.fiche_id))) { vnMemo[a.fiche_id] = a; vnPin(a.fiche_id); } }
 const vnNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
+/* The verdicts the code gives without the AI, on the fiche as the table shows it. Same rules and words as the
+   backend (vera.code_verdict): no date = nothing to confront; no source can confirm the future, whatever level
+   the fiche claims. That last one backs the clue on M-14 without revealing its real level. */
+const vnYears = s => [...new Set([...(s || '').matchAll(/(?<!\d)(\d{4})(?!\d)/g)].map(m => +m[1]))].sort((a, b) => a - b);
+function vnCodeVerdict(id, f){
+  const ys = vnYears(f.date);
+  if (!ys.length) return `Rien à vérifier : ${id} n’a pas de date. Une affirmation sans date ne peut pas être confrontée aux sources.`;
+  if (VN_FUTURE.includes(f.niveau)) return `Non vérifiable : ${id} est une projection (${f.niveau}). Aucune source ne peut encore confirmer l’avenir ; je peux vérifier où en est la recherche aujourd’hui.`;
+  if (ys[0] > new Date().getFullYear()) return `Non vérifiable : ${id} se présente comme « ${f.niveau || 'sans niveau'} », mais ses dates (${f.date}) sont dans l’avenir. Aucune source ne peut confirmer aujourd’hui ce qui n’existe pas encore.`;
+  return null;
+}
 /* what Vera can say about a fiche right now, without spending anything */
 function vnKnown(id){
+  /* the code's verdict first: it wins over any AI answer saved for the same fiche (M-19, an empty draft) */
+  const r = rec(id), said = r && vnCodeVerdict(id, r.f);
+  if (said) return {kind:'answer', a:vnMemo[id] = {status:'not_checkable', fiche_id:id, steps:[], evidence:[], dates:[], answer:said}};
   if (vnMemo[id]) return {kind:'answer', a:vnMemo[id]};
-  const r = rec(id) || {f:{niveau:(ficheRow(id) || [])[3]}};
-  if (VN_FUTURE.includes(r.f.niveau)) return {kind:'answer', a:vnMemo[id] = {status:'not_checkable', fiche_id:id, steps:[], evidence:[], dates:[],
-    answer:`${id} est une projection (« ${r.f.niveau} »). Aucune source ne peut encore confirmer l’avenir : je peux seulement dire où en est la recherche aujourd’hui.`}};
   if (vnLive && vnLive.id === id) return {kind:'live'};
   return {kind:'unknown'};
 }
@@ -148,13 +168,18 @@ function vnResult(a, first){
   const id = vnCur.id; vnSeen.add(id); vnPin(id);
   const n = a.evidence?.length || 0, doms = [...new Set((a.evidence || []).map(e => e.domain).filter(Boolean))].slice(0, 2);
   const date = a.checked_at ? new Date(a.checked_at).toLocaleDateString('fr-FR', {day:'numeric', month:'long'}) : '';
+  const f = rec(id)?.f || {};
   const more = a.status !== 'not_checkable'
     ? `<button type="button" class="vn-btn" data-act="proofs">Voir ses preuves<kbd>V</kbd></button>`
-    : `<button type="button" class="vn-btn" data-act="today">Où en est la recherche ?<kbd>V</kbd></button>`;
+    : VN_FUTURE.includes(f.niveau) ? `<button type="button" class="vn-btn" data-act="today">Où en est la recherche ?<kbd>V</kbd></button>` : '';
+  /* a "verified fact" that cites nothing (M-03 in the replay): the sources are hers, the fiche still owes them */
+  const owes = n && f.niveau === VERIFIED && !(f.sources || []).length
+    ? `<p class="vn-note">La fiche ne cite aucune source : celles-ci viennent de mes recherches. Elle doit les citer.</p>` : '';
   vnBody(`<div class="vn-seal">${seal(a.status, false, a.strength)}</div>
-    <p class="vn-a">${esc(a.answer || '')}</p>
+    <p class="vn-a">${esc(a.answer || '')}</p>${owes}
     ${n ? `<p class="vn-m">${n} source${n > 1 ? 's' : ''}${doms.length ? ' · ' + doms.map(esc).join(', ') : ''}${date ? ' · vérifié le ' + date : ''}</p>` : ''}
-    ${more}`);
+    ${more}
+    <p class="vn-foot">Je vérifie ce que dit la fiche, pas si elle doit être comptée.</p>`);
   vnCur.h.classList.toggle('settle', first && !reduce);
 }
 function vnUnknownHtml(id){
@@ -235,6 +260,7 @@ function vnAllowed(){
     && $('confront').hidden && $('clue').hidden && $('drawer').hidden && $('musee').hidden && $('inter').hidden;
 }
 function vnHover(id){
+  vnSync();
   clearTimeout(vnTimer); clearTimeout(vnLeave);
   if (vnCur && vnCur.id === id) return;
   if (vnCur) vnClose(true);

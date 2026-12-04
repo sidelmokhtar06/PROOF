@@ -15,7 +15,7 @@
   <canvas class="g-canvas" id="drawer3d" aria-hidden="true"></canvas>
   <div class="g-head">
     <div class="brand"><b>Museum of the Future</b><div class="case">MMXLVI · Year 2046 · <em>Aile PROOF</em></div></div>
-    <a class="tlink museum-link" href="#" data-key="M">Retour au musée</a>
+    <div class="g-tools"><button class="ctl snd" type="button" aria-pressed="false">Musique</button><a class="tlink museum-link" href="#" data-key="M">Retour au musée</a></div>
   </div>
   <div class="g-left">
     <div class="g-copy">
@@ -38,6 +38,7 @@
   <ol class="chap" id="chap" aria-label="Chapitres"></ol>
   <div class="slots" id="slots" aria-label="Indices"></div>
   <div class="hctl">
+    <button class="ctl snd" type="button" aria-pressed="false">Musique</button>
     <details class="utility-menu" id="utilityMenu" open>
       <summary>Outils</summary>
       <div class="utility-items">
@@ -53,9 +54,9 @@
           <summary class="ctl">Ambiance</summary>
           <div class="ambience-panel">
             <button class="ctl" id="ambienceToggle" type="button" aria-pressed="false">Activer la musique</button>
-            <label for="ambienceVolume">Volume d'ambiance <output id="ambiencePercent" for="ambienceVolume">8 %</output></label>
-            <input id="ambienceVolume" type="range" min="0" max="30" step="1" value="8" aria-describedby="ambienceStatus">
-            <span class="meta" id="ambienceStatus" aria-live="polite">Désactivée. Activez pour écouter.</span>
+            <label for="ambienceVolume">Volume d'ambiance <output id="ambiencePercent" for="ambienceVolume">6 %</output></label>
+            <input id="ambienceVolume" type="range" min="0" max="30" step="1" value="6" aria-describedby="ambienceStatus">
+            <span class="meta" id="ambienceStatus" aria-live="polite">Démarre doucement au premier clic.</span>
             <small>« Cathedral in the forest » par congusbongus · <a href="https://opengameart.org/content/cathedral-in-the-forest-ambient-loop" target="_blank" rel="noopener noreferrer">CC0 1.0</a></small>
           </div>
         </details>
@@ -68,7 +69,7 @@ if (document.documentElement.classList.contains('layout-preview')) {
   document.getElementById('utilityMenu').open = false;
 }
 </script>
-<audio id="ambienceAudio" src="audio/cathedral-ambient.ogg" loop preload="none"></audio>
+<audio id="ambienceAudio" src="audio/cathedral-ambient.ogg" loop preload="auto"></audio>
 
 <main>
   <section class="scene" id="sc-open" aria-label="Ouverture"></section>

@@ -7,6 +7,8 @@ function audioInit(){
   try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = sfxOn ? .5 : 0; master.connect(ac.destination); } catch(e){ ac = null; }
 }
 document.addEventListener('pointerdown', audioInit, {once:true});
+/* a key counts too: Enter on "Ouvrir l'enquête" should unlock Vera's voice like a click does */
+document.addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey) audioInit(); }, {once:true});
 function noise(dur){ const b = ac.createBuffer(1, Math.max(1, ac.sampleRate*dur|0), ac.sampleRate), x = b.getChannelData(0); for (let i=0;i<x.length;i++) x[i] = Math.random()*2-1; const s = ac.createBufferSource(); s.buffer = b; return s; }
 function env(node, peak, dur, at){ const g = ac.createGain(), t = at ?? ac.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(peak,t+.008); g.gain.exponentialRampToValueAtTime(.0001,t+dur); node.connect(g); g.connect(master); return t; }
 const sfx = {
@@ -19,40 +21,82 @@ const sfx = {
   buzz(){ if(!ac) return; const o = ac.createOscillator(); o.type='triangle'; o.frequency.value=130; env(o,.1,.2); o.start(); o.stop(ac.currentTime+.22); },
 };
 
-/* ============ optional ambient music ============ */
+/* ============ ambient music: on by default, quiet ============
+   Browsers allow sound only after a click or a key, so the music starts on the visitor's first one (usually
+   "Ouvrir l'enquête") and fades in over 3 s to a low level (6 % by default). It drops under Vera's voice.
+   The "Musique" button, in both headers (the opening's and the main one), turns it off in one click; the choice
+   and the volume are remembered. Inside the national app (?embed=1) it stays off unless ?music=1: the museum may
+   have its own sound. */
 const ambienceAudio = $('ambienceAudio'), ambienceToggle = $('ambienceToggle'), ambienceVolume = $('ambienceVolume');
-let ambienceOn = false, ambienceDucked = false;
+const MUSIC_KEY = 'proofMusic', MUSIC_VOL_KEY = 'proofMusicVol', MUSIC_FADE = 3000;
+const store = {get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+               set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }};
+const musicParam = new URLSearchParams(location.search).get('music');
+const musicWanted = () => musicParam === '1' || (musicParam !== '0' && (store.get(MUSIC_KEY) === 'on'
+  || (store.get(MUSIC_KEY) !== 'off' && new URLSearchParams(location.search).get('embed') !== '1')));
+let ambienceOn = false, ambienceDucked = false, ambienceLevel = 0, fadeRaf = 0;
+if (store.get(MUSIC_VOL_KEY) !== null) ambienceVolume.value = store.get(MUSIC_VOL_KEY);
+
 function refreshAmbience(){
   const percent = Number(ambienceVolume.value);
-  ambienceAudio.volume = ambienceOn ? (percent / 100) * (ambienceDucked ? .25 : 1) : 0;
+  ambienceAudio.volume = Math.min(1, Math.max(0, (percent / 100) * ambienceLevel * (ambienceDucked ? .25 : 1)));
   $('ambiencePercent').textContent = `${percent} %`;
   ambienceToggle.setAttribute('aria-pressed', ambienceOn);
   ambienceToggle.textContent = ambienceOn ? 'Couper la musique' : 'Activer la musique';
+  document.querySelectorAll('.snd').forEach(b => {
+    b.setAttribute('aria-pressed', ambienceOn);
+    b.setAttribute('aria-label', ambienceOn ? 'Couper la musique d’ambiance' : 'Activer la musique d’ambiance');
+    b.innerHTML = ic(ambienceOn ? 'vol' : 'mute') + `<span>${ambienceOn ? 'Musique' : 'Musique coupée'}</span>`;
+  });
 }
 function setAmbienceDucked(ducked){
   ambienceDucked = ducked;
   refreshAmbience();
 }
-ambienceVolume.addEventListener('input', refreshAmbience);
-ambienceToggle.addEventListener('click', async () => {
-  if (ambienceOn){
-    ambienceOn = false;
-    ambienceAudio.pause();
-    $('ambienceStatus').textContent = 'Désactivée.';
-    refreshAmbience();
-    return;
-  }
+/* level 0..1 multiplies the chosen volume: a slow fade in, a short fade out */
+function fadeAmbience(to, ms, done){
+  cancelAnimationFrame(fadeRaf);
+  const from = ambienceLevel, t0 = performance.now(), dur = reduce ? 0 : ms;
+  const step = now => {
+    const k = dur ? Math.min(1, Math.max(0, (now - t0) / dur)) : 1;   /* a frame can be stamped just before t0 */
+    ambienceLevel = from + (to - from) * k; refreshAmbience();
+    if (k < 1) fadeRaf = requestAnimationFrame(step); else done?.();
+  };
+  fadeRaf = requestAnimationFrame(step);
+}
+async function startAmbience(){
+  if (ambienceOn) return;
+  ambienceOn = true; refreshAmbience();
   try {
     await ambienceAudio.play();
-    ambienceOn = true;
+    fadeAmbience(1, MUSIC_FADE);
     $('ambienceStatus').textContent = 'Activée. Le volume baisse pendant la narration.';
-    refreshAmbience();
   } catch {
-    ambienceOn = false;
+    ambienceOn = false; ambienceLevel = 0; refreshAmbience();
     $('ambienceStatus').textContent = 'Lecture impossible. Vérifiez le fichier audio ou le navigateur.';
-    refreshAmbience();
   }
-});
+}
+function stopAmbience(){
+  if (!ambienceOn) return;
+  ambienceOn = false; refreshAmbience();
+  fadeAmbience(0, 600, () => { if (!ambienceOn) ambienceAudio.pause(); });
+  $('ambienceStatus').textContent = 'Désactivée.';
+}
+function toggleAmbience(){
+  if (ambienceOn){ stopAmbience(); store.set(MUSIC_KEY, 'off'); }
+  else { startAmbience(); store.set(MUSIC_KEY, 'on'); }
+}
+ambienceVolume.addEventListener('input', () => { store.set(MUSIC_VOL_KEY, ambienceVolume.value); refreshAmbience(); });
+ambienceToggle.addEventListener('click', toggleAmbience);
+document.querySelectorAll('.snd').forEach(b => b.addEventListener('click', toggleAmbience));
+/* the first click or key anywhere starts it, except on a music control (that one decides by itself) */
+function firstGesture(e){
+  removeEventListener('pointerdown', firstGesture, true); removeEventListener('keydown', firstGesture, true);
+  if (e.target.closest?.('.snd, #ambienceToggle, .ambience-settings')) return;
+  if (musicWanted()) startAmbience();
+}
+addEventListener('pointerdown', firstGesture, true);
+addEventListener('keydown', firstGesture, true);
 refreshAmbience();
 
 /* ============ voice + subtitles ============ */

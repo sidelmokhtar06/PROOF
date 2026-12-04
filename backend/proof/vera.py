@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from html import unescape
 from pathlib import Path
 
-from .subject import FICHES, FUTURE_LEVELS, PLANTED
+from .subject import FICHES, FUTURE_LEVELS, PLANTED, RESULT_KEY, SCENARIOS, get_records
 
 INSTRUCTIONS = Path(__file__).with_name("vera_instructions.md")
 LLM_URL = os.environ.get("VERA_LLM_URL", "https://openrouter.ai/api/v1/chat/completions")
@@ -75,8 +75,54 @@ LLM_DEADLINE = threading.local()
 
 # --- helpers --------------------------------------------------------------------------------------
 
-def fiche_by_id(fid):
-    return next((f for f in FICHES if f["id"] == fid), None) or PLANTED.get(fid)
+def fiche_by_id(fid, scenario=None):
+    """The fiche as the page shows it: with `scenario` (a Salle 1 replay such as `complet`), its damage applied,
+    so Vera checks what the visitor sees (M-03 without its sources, M-14 labelled "Technologie existante")."""
+    real = next((f for f in FICHES if f["id"] == fid), None) or PLANTED.get(fid)
+    if not real or not scenario:
+        return real
+    try:
+        records, _ = get_records(RESULT_KEY, scenario)
+    except KeyError:
+        return real
+    return next((r for r in records if r["id"] == fid), real)
+
+
+# What a check depends on. The fiche's own sources are not evidence (Vera's quotes come from pages she read),
+# so a replay that only removes sources (M-03) keeps the same check.
+CHECKED_FIELDS = ("titre", "date", "niveau")
+
+
+def replay_changes_check(fid, scenario):
+    """True when the replay changes what Vera would check on this fiche."""
+    real, shown = fiche_by_id(fid), fiche_by_id(fid, scenario)
+    return bool(real and shown) and any(real["fields"].get(k) != shown["fields"].get(k) for k in CHECKED_FIELDS)
+
+
+def valid_scenario(name):
+    return name is None or name in SCENARIOS
+
+
+def code_says(fid, scenario=None):
+    """True when the code answers this fiche by itself (see code_verdict): no saved or cached AI answer applies."""
+    fiche = fiche_by_id(fid, scenario) if fid else None
+    return bool(fiche and code_verdict(fiche))
+
+
+def code_verdict(fiche):
+    """What the code answers without asking the AI: a fiche with no date has nothing to confront with sources,
+    and no source can confirm the future, whatever certainty level the fiche claims."""
+    f, fid, ys = fiche["fields"], fiche["id"], fiche_years(fiche)
+    if not ys:
+        return (f"Rien à vérifier : {fid} n'a pas de date. "
+                "Une affirmation sans date ne peut pas être confrontée aux sources.")
+    if f.get("niveau") in FUTURE_LEVELS:
+        return (f"Non vérifiable : {fid} est une projection ({f['niveau']}). "
+                "Aucune source ne peut encore confirmer l'avenir ; je peux vérifier où en est la recherche aujourd'hui.")
+    if min(ys) > datetime.now(timezone.utc).year:
+        return (f"Non vérifiable : {fid} se présente comme « {f.get('niveau') or 'sans niveau'} », mais ses dates "
+                f"({f.get('date')}) sont dans l'avenir. Aucune source ne peut confirmer aujourd'hui ce qui n'existe pas encore.")
+    return None
 
 
 def contains_personal_contact(text):
@@ -782,24 +828,29 @@ def saved_checks():
         return {}
 
 
-def saved_answer(fiche_id, question=None):
-    """The saved check of a fiche; with `question`, only if it is the same question."""
+def saved_answer(fiche_id, question=None, scenario=None):
+    """The saved check of a fiche; with `question`, only if it is the same question. Saved checks were made on the
+    real fiches: none applies when the replay changes what would be checked."""
+    if scenario and fiche_id and replay_changes_check(fiche_id, scenario):
+        return None
+    if code_says(fiche_id, scenario):  # the code's verdict wins over any AI answer saved for it
+        return None
     a = saved_checks().get(fiche_id) if fiche_id else None
     if a and (question is None or norm(question) == norm(a["question"])):
         return a
     return None
 
 
-def answer(question, fiche_id=None, llm=None, session=None, on_event=None):
-    """The full answer the page shows. Raises VeraUnavailable when the AI or the search is out of reach."""
-    fiche = fiche_by_id(fiche_id) if fiche_id else None
+def answer(question, fiche_id=None, llm=None, session=None, on_event=None, scenario=None):
+    """The full answer the page shows. Raises VeraUnavailable when the AI or the search is out of reach.
+    `scenario`: check the fiche as that replay shows it."""
+    fiche = fiche_by_id(fiche_id, scenario) if fiche_id else None
     base = {"question": question, "fiche_id": fiche["id"] if fiche else None, "model": MODEL,
             "checked_at": now_iso(), "cached": False, "fallback": False, "model_status": None, "strength": None,
             "steps": [], "evidence": [], "dates": []}
-    if fiche and fiche["fields"].get("niveau") in FUTURE_LEVELS:
-        return {**base, "model": None, "status": "not_checkable",
-                "answer": f"Non vérifiable : {fiche['id']} est une projection ({fiche['fields']['niveau']}). "
-                          "Aucune source ne peut encore confirmer l'avenir ; je peux vérifier où en est la recherche aujourd'hui."}
+    said = code_verdict(fiche) if fiche else None
+    if said:
+        return {**base, "model": None, "status": "not_checkable", "answer": said}
     session = session or Session(on_event)
     router = None
     if llm is None:

@@ -679,6 +679,8 @@ body:has(#clue:not([hidden])) .vera-fab,body:has(#inter:not([hidden])) .vera-fab
 @media (hover:hover){.vn-btn:not([disabled]):hover{background:rgba(28,25,37,.07);border-color:rgba(28,25,37,.5)}}
 .vn-btn[disabled]{opacity:.45;cursor:default}
 .vn.searching .vn-btn{color:var(--paper);border-color:var(--line-2)}.vn.searching .vn-btn kbd{color:var(--paper-2)}
+.vn-note{margin:0;padding:6px 8px;border-left:2px solid #8a4e22;background:rgba(138,78,34,.08);font:400 12px/17px var(--sans);color:var(--card-ink)}
+.vn-foot{margin:2px 0 0;padding-top:7px;border-top:1px solid rgba(28,25,37,.12);font:400 11px/15px var(--sans);color:var(--card-2)}
 /* seals printed on paper need darker inks than on the night background */
 .vn-slip .seal.s-ok,.c-vera.s-ok{color:#1d7048}.vn-slip .seal.s-ok i{background:#1d7048;color:var(--card)}
 .vn-slip .seal.s-fluo,.c-vera.s-fluo{color:#a83f16}.vn-slip .seal.s-fluo i{background:#a83f16;color:var(--card)}
@@ -704,3 +706,11 @@ body:has(#clue:not([hidden])) .vera-fab,body:has(#inter:not([hidden])) .vera-fab
 .ask-rows .t .meta{white-space:nowrap}
 .ask-rows .v{grid-column:2;grid-row:1 / span 2;align-self:center;display:grid;justify-items:end;font:500 12px/16px var(--mono);text-align:right;max-width:150px}
 .ask-rows .v small{font:400 11px/16px var(--sans);color:var(--paper-2)}
+
+/* music on/off, in both headers (audio.js): the museum's control style, the state in icon + word */
+.g-tools{display:flex;align-items:center;gap:28px}
+.snd{background-size:0 1px;color:var(--paper-2)}
+.snd[aria-pressed="true"]{color:var(--paper)}
+@media (hover:hover){.snd:hover{color:var(--paper);background-size:22px 1px}}
+@media (max-width:760px){.snd span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.g-tools{gap:16px}}
+.hctl .snd{margin-right:14px}

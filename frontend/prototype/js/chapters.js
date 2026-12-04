@@ -25,7 +25,7 @@ function buildCards(){
       <span class="c-flag"></span><span class="c-stamp"></span></div>`;
   }).join('');
   updateCards();
-  if (typeof vnSeen !== 'undefined') vnSeen.forEach(vnPin);   /* Vera's seals stay on the cards (veranotes.js) */
+  if (typeof vnSync === 'function'){ vnSync(); vnSeen.forEach(vnPin); }   /* Vera's seals stay on the cards (veranotes.js); another dataset starts a fresh notebook */
 }
 function updateCards(){
   const c = compute();

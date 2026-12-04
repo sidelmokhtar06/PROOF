@@ -309,6 +309,57 @@ class VeraChecksApiTests(TestCase):
         self.assertEqual(list(body["checks"]), ["M-03"])
 
 
+class VeraReplayTests(TestCase):
+    """Vera checks the fiche the visitor sees: the replay's damage applied, so she never contradicts the table."""
+    def setUp(self):
+        cache.clear()
+        base = load_mock("vera_ask.json")
+        self.saved = {i: {**base, "fiche_id": i, "question": vera.precheck_question(i)} for i in ("M-03", "M-14")}
+        patcher = mock.patch.object(vera, "saved_checks", lambda: self.saved)
+        patcher.start(); self.addCleanup(patcher.stop)
+
+    def ask(self, fiche_id, scenario=None):
+        data = {"question": vera.precheck_question(fiche_id), "fiche_id": fiche_id}
+        if scenario:
+            data["scenario"] = scenario
+        return self.client.post("/api/vera/ask/", json.dumps(data), content_type="application/json")
+
+    def test_the_replay_is_what_vera_sees(self):
+        self.assertEqual(vera.fiche_by_id("M-03", "complet")["fields"]["sources"], [])
+        self.assertEqual(vera.fiche_by_id("M-14", "complet")["fields"]["niveau"], "Technologie existante")
+        self.assertTrue(vera.fiche_by_id("M-03")["fields"]["sources"])  # the real fiche is untouched
+
+    def test_only_title_date_and_level_change_a_check(self):
+        self.assertFalse(vera.replay_changes_check("M-03", "complet"))  # sources removed: same check
+        self.assertTrue(vera.replay_changes_check("M-14", "complet"))   # level changed: another check
+        self.assertFalse(vera.replay_changes_check("M-14", "propre"))
+
+    def test_a_future_labelled_as_existing_is_not_checkable_without_the_ai(self):
+        with mock.patch.object(vera, "call_llm", side_effect=AssertionError("no AI call")):
+            a = self.ask("M-14", "complet").json()
+        self.assertEqual((a["status"], a["cached"]), ("not_checkable", False))  # not the saved check of the real M-14
+        self.assertIn("Technologie existante", a["answer"])
+        self.assertNotIn("Scénario", a["answer"])  # never reveals the real level: that is the visitor's clue
+
+    def test_an_empty_draft_has_nothing_to_check(self):
+        self.saved["M-19"] = {**load_mock("vera_ask.json"), "fiche_id": "M-19", "status": "not_found",
+                              "question": vera.precheck_question("M-19")}  # an AI answer saved for it must not win
+        with mock.patch.object(vera, "call_llm", side_effect=AssertionError("no AI call")):
+            a = self.ask("M-19", "complet").json()
+        self.assertEqual(a["status"], "not_checkable")
+        self.assertIn("pas de date", a["answer"])
+
+    def test_checks_list_follows_the_replay(self):
+        real = self.client.get("/api/vera/checks/?ids=M-03,M-14").json()["checks"]
+        replay = self.client.get("/api/vera/checks/?ids=M-03,M-14&scenario=complet").json()["checks"]
+        # M-03 keeps its check (only its sources changed); M-14 is answered by the code in both, never by a saved AI answer
+        self.assertEqual((sorted(real), sorted(replay)), (["M-03"], ["M-03"]))
+
+    def test_unknown_scenario_is_refused(self):
+        self.assertEqual(self.ask("M-07", "nope").status_code, 400)
+        self.assertEqual(self.client.get("/api/vera/checks/?scenario=nope").status_code, 400)
+
+
 class PrecheckCommandTests(SimpleTestCase):
     def test_saves_each_answer_and_resumes(self):
         written, asked = {}, []
