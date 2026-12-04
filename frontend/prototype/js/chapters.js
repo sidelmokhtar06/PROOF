@@ -156,15 +156,16 @@ const endDrag = e => {
   d.el.classList.remove('lift'); $('cards').querySelectorAll('.card.drop').forEach(n => n.classList.remove('drop'));
   const [x, y, w, h, rot] = S.pos[d.id]; d.el.style.transform = `translate(${x}px,${y}px) rotate(${rot}deg)`;
   if (d.moved){ if (d.tgt && e.type === 'pointerup'){ S.cmpA = null; updateCards(); compare(d.id, d.tgt); } }
-  else if (e.type === 'pointerup') compareClick(d.id);
+  else if (e.type === 'pointerup'){ compareClick(d.id); vnTap(d.id); }
 };
 tbEl.addEventListener('pointerup', endDrag); tbEl.addEventListener('pointercancel', endDrag);
 tbEl.addEventListener('click', e => { if (S.tool === 'compare') return;
-  if (S.tool === 'lamp' && lampDown && Math.hypot(e.clientX - lampDown[0], e.clientY - lampDown[1]) > 12) return; const el = e.target.closest('.card'); if (el) cardClick(el.dataset.id); });
+  if (S.tool === 'lamp' && lampDown && Math.hypot(e.clientX - lampDown[0], e.clientY - lampDown[1]) > 12) return; const el = e.target.closest('.card'); if (el){ cardClick(el.dataset.id); vnTap(el.dataset.id); } });
 tbEl.addEventListener('keydown', e => {
   if (e.key !== 'Enter' && e.key !== ' ') return; const el = e.target.closest('.card'); if (!el) return; e.preventDefault();
   if (S.tool === 'lamp'){ const p = S.pos[el.dataset.id]; lampAt(p[0] + p[2] / 2, p[1] + p[3] / 2); }
   S.tool === 'compare' ? compareClick(el.dataset.id) : cardClick(el.dataset.id);
+  vnTap(el.dataset.id);
 });
 
 function cardClick(id){

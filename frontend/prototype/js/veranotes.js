@@ -1,18 +1,17 @@
-/* PROOF Nocturne · Vera's notes on the table (chapter III). Rest the pointer on a fiche, or focus it: the words Vera
-   searched rise from the card like dust in the lamp light, then settle into a paper slip with her seal. Move to another
-   fiche and the slip dissolves while the next one forms.
-   Hovering never spends the AI budget: it shows what Vera already knows (GET /api/vera/checks/: checks saved ahead of
-   time, or asked live by anyone in the last 6 hours), and projections are "non vérifiable" without asking.
-   A live search for an unchecked fiche needs a click ("Enquêter en ligne") or the V key. It costs several model calls. */
+/* PROOF Nocturne · Vera's notes on the table (chapter III). Click a fiche (or Enter on it): the words Vera
+   searched rise from the card like dust in the lamp light, then settle into a paper slip with her seal. Click another
+   fiche and the slip dissolves while the next one forms; click the table, scroll or press Escape and it goes away.
+   What Vera already knows answers at once (GET /api/vera/checks/: checks saved ahead of time, or asked live by anyone
+   in the last 6 hours), and projections are "non vérifiable" without asking. A fiche she hasn't checked yet starts a
+   live search right away (several model calls, 20-30 s), one fiche at a time. */
 /* ============ veranotes ============ */
 const VN_FUTURE = ['Projection scientifique', 'Scénario imaginé pour 2046'];
-const VN_DWELL = 420, VN_DWELL_WARM = 140, VN_GRACE = 220;
 const vnQuestion = id => `La fiche ${id} est-elle exacte ?`;   /* the saved question: answered from cache, shared with everyone */
 const vnMemo = {};          /* id -> VeraAnswer, known this visit */
 const vnSeen = new Set();   /* fiches whose notes were already shown once: later visits are compact */
 let vnChecks = null;        /* Promise<boolean>: saved checks loaded */
 let vnLive = null;          /* {id, words:[], ctl} the one live search in progress */
-let vnCur = null, vnTimer = 0, vnLeave = 0, vnWarmUntil = 0;
+let vnCur = null;
 
 /* GET /vera/checks/ for some fiches: a read, never an AI call. Resolves true when the server answered. */
 const vnAsked = {};         /* id -> when the server was last asked about it */
@@ -32,15 +31,15 @@ async function vnFetch(ids){
     return true;
   } catch { return false; } finally { clearTimeout(t); }
 }
-/* the first hover reads Vera's notes on every fiche at once, so the next cards open without waiting */
+/* the first click reads Vera's notes on every fiche at once, so the next cards open without waiting */
 function vnLoad(){
   vnChecks ??= vnFetch([...new Set([...S.records.map(r => r.id), ...ALL_FICHES.map(r => r[0])])]);
-  /* a failure is not remembered: the next hover tries again (server restarted, wifi back) */
+  /* a failure is not remembered: the next click tries again (server restarted, wifi back) */
   vnChecks.then(ok => { if (!ok) vnChecks = null; });
   return vnChecks;
 }
 /* that snapshot ages: a fiche with no notes in it may have been checked since (precheck, another visitor).
-   Hovering it asks again for that fiche alone, at most every 8 s. */
+   Clicking it asks again for that fiche alone, at most every 8 s. */
 function vnRefresh(id){
   return performance.now() - (vnAsked[id] || -Infinity) < 8000 ? Promise.resolve(true) : vnFetch([id]);
 }
@@ -109,21 +108,17 @@ function vnOpen(id){
     <div class="vn-slip" role="status" aria-live="polite"><div class="vn-h"><span class="c-id">${esc(id)}</span><span>Notes de Vera</span></div><div class="vn-body"></div></div>`;
   document.body.append(h);
   vnCur = {id, h, el, t:0};
-  h.addEventListener('pointerenter', () => clearTimeout(vnLeave));
-  h.addEventListener('pointerleave', () => vnScheduleClose());
   h.addEventListener('click', vnClick);
   vnRender();
   vnPlace(h, el);
   requestAnimationFrame(() => h.classList.add('on'));
 }
 function vnClose(quick){
-  clearTimeout(vnLeave);
   if (!vnCur) return;
-  const {h} = vnCur; vnCur = null; vnWarmUntil = performance.now() + 900;
+  const {h} = vnCur; vnCur = null;
   h.classList.remove('on'); h.classList.add('off');
   setTimeout(() => h.remove(), reduce ? 0 : quick ? 380 : 520);
 }
-function vnScheduleClose(){ clearTimeout(vnLeave); vnLeave = setTimeout(() => vnClose(), VN_GRACE); }
 
 const vnBody = html => { if (vnCur) { vnCur.h.querySelector('.vn-body').innerHTML = html; vnPlace(vnCur.h, vnCur.el); } };
 function vnWord(text, i){
@@ -147,7 +142,10 @@ async function vnRender(){
     if (ok && !vnMemo[id]){ ok = await vnRefresh(id); if (!alive()) return; }
     cur.h.classList.remove('searching');
     k = vnKnown(id);
-    if (k.kind === 'unknown') return vnBody(ok ? vnUnknownHtml(id) : `<p class="vn-a">Les archives externes sont fermées cette nuit : je ne peux pas consulter mes notes.</p>`);
+  }
+  if (k.kind === 'unknown'){
+    if (vnLive && vnLive.id !== id) return vnBody(vnBusyHtml());
+    return vnInvestigate(id);   /* not checked yet: she searches now, no extra click */
   }
   if (k.kind === 'live') return vnShowLive();
   const a = k.a, first = !vnSeen.has(id);
@@ -182,12 +180,11 @@ function vnResult(a, first){
     <p class="vn-foot">Je vérifie ce que dit la fiche, pas si elle doit être comptée.</p>`);
   vnCur.h.classList.toggle('settle', first && !reduce);
 }
-function vnUnknownHtml(id){
-  const busy = vnLive && vnLive.id !== id;
+function vnBusyHtml(){
   return `<p class="vn-a">Je n’ai pas encore enquêté sur cette fiche.</p>
-    <p class="vn-m">${busy ? `J’enquête déjà sur ${esc(vnLive.id)}. Une fiche à la fois.` : 'Quelques recherches en ligne, 20 à 30 secondes. Vous pourrez continuer pendant ce temps.'}</p>
-    <button type="button" class="vn-btn" data-act="live"${busy ? ' disabled' : ''}>Enquêter en ligne<kbd>V</kbd></button>`;
+    <p class="vn-m">J’enquête déjà sur ${esc(vnLive.id)}. Une fiche à la fois : je passe à celle-ci dès que j’ai fini.</p>`;
 }
+const vnRetry = `<button type="button" class="vn-btn" data-act="live">Relancer la recherche<kbd>V</kbd></button>`;
 /* a live search takes 20-30 s: show that it moves (search count, seconds, the current query) and that the
    visitor doesn't have to wait for it */
 const vnElapsed = () => vnLive ? Math.round((performance.now() - vnLive.t0) / 1000) + ' s' : '';
@@ -227,15 +224,18 @@ async function vnInvestigate(id){
     if (vnCur && vnCur.id === id){ vnCur.h.classList.remove('searching'); vnResult(a, true); }
     else {   /* the visitor moved on: tell them in Vera's subtitles, and leave the seal on the card */
       vnSeen.add(id); vnPin(id); ping([id]);
-      if (S.scene === 'room') sayFree(`${id} · ${(SEALS[a.status] || SEALS.not_found).w}. Survolez la fiche pour lire mes notes.`, false);
+      if (S.scene === 'room') sayFree(`${id} · ${(SEALS[a.status] || SEALS.not_found).w}. Cliquez sur la fiche pour lire mes notes.`, false);
     }
   } catch (e){
     vnLive = null; card(id)?.classList.remove('vn-busy');
     if (vnCur && vnCur.id === id){
       vnCur.h.classList.remove('searching');
-      vnBody(`<p class="vn-a">${esc(e.code === 'cancelled' ? 'Recherche arrêtée.' : ASK_ERR[e.code] || e.message || 'Erreur.')}</p>`);
+      vnBody(`<p class="vn-a">${esc(e.code === 'cancelled' ? 'Recherche arrêtée.' : ASK_ERR[e.code] || e.message || 'Erreur.')}</p>${vnRetry}`);
+      return;
     }
   }
+  /* the slip open on another unchecked fiche was waiting for this search: its turn now */
+  if (vnCur && vnCur.id !== id && !vnLive && vnKnown(vnCur.id).kind === 'unknown') vnRender();
 }
 function vnAct(act, id){
   if (act === 'live') vnInvestigate(id);
@@ -256,39 +256,28 @@ function vnPin(id){
 
 /* ---- when to show it ---- */
 function vnAllowed(){
-  return S.scene === 'room' && !S.drag && !(S.tool === 'compare' && S.cmpA)
+  return S.scene === 'room' && !S.drag
     && $('confront').hidden && $('clue').hidden && $('drawer').hidden && $('musee').hidden && $('inter').hidden;
 }
-function vnHover(id){
+/* a click (or Enter) on a fiche, after the card's own tool action: open her notes; again on the same fiche after a
+   failed or stopped search, search again */
+function vnTap(id){
   vnSync();
-  clearTimeout(vnTimer); clearTimeout(vnLeave);
-  if (vnCur && vnCur.id === id) return;
-  if (vnCur) vnClose(true);
-  const warm = performance.now() < vnWarmUntil;
-  vnTimer = setTimeout(() => { if (vnAllowed()) vnOpen(id); }, warm ? VN_DWELL_WARM : VN_DWELL);
+  setTimeout(() => {   /* after the tool's action has opened what it opens (a clue, the confrontation) */
+    if (!vnAllowed()) return;
+    if (vnCur && vnCur.id === id){ if (!vnLive && vnKnown(id).kind === 'unknown') vnRender(); return; }
+    vnOpen(id);
+  }, 0);
 }
-const vnCards = $('cards');
-vnCards.addEventListener('pointerover', e => {
-  if (e.pointerType === 'touch') return;
-  const el = e.target.closest('.card'); if (el) vnHover(el.dataset.id);
-});
-vnCards.addEventListener('pointerout', e => {
-  const el = e.target.closest('.card'); if (!el || el.contains(e.relatedTarget)) return;
-  clearTimeout(vnTimer);
-  if (e.relatedTarget?.closest?.('.vn')) return;
-  if (!e.relatedTarget?.closest?.('.card')) vnScheduleClose();
-});
-vnCards.addEventListener('focusin', e => { const el = e.target.closest('.card'); if (el && el.matches(':focus-visible')) vnHover(el.dataset.id); });
-vnCards.addEventListener('focusout', e => { if (!e.relatedTarget?.closest?.('.vn')) { clearTimeout(vnTimer); vnScheduleClose(); } });
-/* picking a card up, using a tool, scrolling or leaving the room: the notes go away */
-tbEl.addEventListener('pointerdown', () => { clearTimeout(vnTimer); vnClose(true); });
+/* a click outside the fiches and the slip, scrolling or leaving the room: the notes go away */
+addEventListener('pointerdown', e => { if (vnCur && !e.target.closest?.('.vn, #cards .card')) vnClose(true); }, true);
 addEventListener('scroll', () => vnCur && vnClose(true), true);
 addEventListener('resize', () => vnCur && vnClose(true));
 setInterval(() => { if (vnCur && !vnAllowed()) vnClose(true); }, 400);
-/* V on a focused or hovered card: investigate, or open her proofs in the chat. Escape closes the notes first. */
+/* V while the notes are open: search again, or open her proofs in the chat. Escape closes the notes first. */
 addEventListener('keydown', e => {
   if (!vnCur) return;
-  if (e.key === 'Escape'){ e.stopImmediatePropagation(); clearTimeout(vnTimer); vnClose(); return; }
+  if (e.key === 'Escape'){ e.stopImmediatePropagation(); vnClose(); return; }
   if ((e.key === 'v' || e.key === 'V') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !e.metaKey && !e.ctrlKey && !e.altKey){
     const b = vnCur.h.querySelector('.vn-btn:not([disabled])'); if (b){ e.preventDefault(); vnAct(b.dataset.act, vnCur.id); }
   }
