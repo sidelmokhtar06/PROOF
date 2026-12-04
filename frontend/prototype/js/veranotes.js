@@ -14,26 +14,35 @@ let vnChecks = null;        /* Promise<boolean>: saved checks loaded */
 let vnLive = null;          /* {id, words:[], ctl} the one live search in progress */
 let vnCur = null, vnTimer = 0, vnLeave = 0, vnWarmUntil = 0;
 
+/* GET /vera/checks/ for some fiches: a read, never an AI call. Resolves true when the server answered. */
+const vnAsked = {};         /* id -> when the server was last asked about it */
+async function vnFetch(ids){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const res = await fetch(`${API_BASE}/vera/checks/?ids=${encodeURIComponent(ids.join(','))}`, {signal:ctl.signal, headers:{'X-Proof-Visitor':VISIT_ID}});
+    if (!res.ok){
+      console.warn(res.status === 404
+        ? `PROOF: ${API_BASE}/vera/checks/ is missing. The backend predates Vera's notes: restart it.`
+        : `PROOF: Vera's notes could not load (HTTP ${res.status}).`);
+      return false;
+    }
+    const {checks} = await res.json();
+    const at = performance.now(); ids.forEach(id => { vnAsked[id] = at; });
+    Object.entries(checks || {}).forEach(([id, a]) => { vnMemo[id] ??= a; });
+    return true;
+  } catch { return false; } finally { clearTimeout(t); }
+}
+/* the first hover reads Vera's notes on every fiche at once, so the next cards open without waiting */
 function vnLoad(){
-  vnChecks ??= (async () => {
-    const ids = [...new Set([...S.records.map(r => r.id), ...ALL_FICHES.map(r => r[0])])].join(',');
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
-    try {
-      const res = await fetch(`${API_BASE}/vera/checks/?ids=${encodeURIComponent(ids)}`, {signal:ctl.signal, headers:{'X-Proof-Visitor':VISIT_ID}});
-      if (!res.ok){
-        console.warn(res.status === 404
-          ? `PROOF: ${API_BASE}/vera/checks/ is missing. The backend predates Vera's notes: restart it.`
-          : `PROOF: Vera's notes could not load (HTTP ${res.status}).`);
-        return false;
-      }
-      const {checks} = await res.json();
-      Object.entries(checks || {}).forEach(([id, a]) => { vnMemo[id] ??= a; });
-      return true;
-    } catch { return false; } finally { clearTimeout(t); }
-  })();
+  vnChecks ??= vnFetch([...new Set([...S.records.map(r => r.id), ...ALL_FICHES.map(r => r[0])])]);
   /* a failure is not remembered: the next hover tries again (server restarted, wifi back) */
   vnChecks.then(ok => { if (!ok) vnChecks = null; });
   return vnChecks;
+}
+/* that snapshot ages: a fiche with no notes in it may have been checked since (precheck, another visitor).
+   Hovering it asks again for that fiche alone, at most every 8 s. */
+function vnRefresh(id){
+  return performance.now() - (vnAsked[id] || -Infinity) < 8000 ? Promise.resolve(true) : vnFetch([id]);
 }
 /* called by the chat when it answers the saved question about a fiche */
 function noteAnswer(a){ if (a && a.fiche_id && a.question && vnNorm(a.question) === vnNorm(vnQuestion(a.fiche_id))) { vnMemo[a.fiche_id] = a; vnPin(a.fiche_id); } }
@@ -114,7 +123,8 @@ async function vnRender(){
   let k = vnKnown(id);
   if (k.kind === 'unknown' && !vnMemo[id]){
     vnBody(`<p class="vn-wait">J’ouvre mes notes…</p>`); cur.h.classList.add('searching');
-    const ok = await vnLoad(); if (!alive()) return;
+    let ok = await vnLoad(); if (!alive()) return;
+    if (ok && !vnMemo[id]){ ok = await vnRefresh(id); if (!alive()) return; }
     cur.h.classList.remove('searching');
     k = vnKnown(id);
     if (k.kind === 'unknown') return vnBody(ok ? vnUnknownHtml(id) : `<p class="vn-a">Les archives externes sont fermées cette nuit : je ne peux pas consulter mes notes.</p>`);
