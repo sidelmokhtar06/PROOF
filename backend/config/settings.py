@@ -24,6 +24,9 @@ def env_list(name, default=""):
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only-insecure-key")
 DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() == "true"
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+# Render gives every service its public hostname: accept it even if DJANGO_ALLOWED_HOSTS forgot it.
+if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
+    ALLOWED_HOSTS.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -51,6 +54,8 @@ DATABASES = {
 
 # The UI lives on another origin (Vite dev server / Vercel / Netlify).
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+# The page is deployed on Netlify (see frontend/prototype/js/api.js): accept its https sites too.
+CORS_ALLOWED_ORIGIN_REGEXES = [r"^https://[a-z0-9-]+(--[a-z0-9-]+)?\.netlify\.app$"]
 # Locally the page may be opened from a file (origin "null") or any dev port. Production uses the list above.
 CORS_ALLOW_ALL_ORIGINS = DEBUG
 CORS_ALLOW_HEADERS = (*default_headers, "x-proof-visitor")  # the page's per-visit id (Vera's rate limit)
