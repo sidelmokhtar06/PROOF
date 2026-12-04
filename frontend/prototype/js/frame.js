@@ -1,8 +1,9 @@
 /* PROOF Nocturne · Museum frame: ?return / ?embed parameters and the bridge to the national app. */
 /* ============ museum frame: the threshold and the way back ============ */
-/* The national app links here as ...index.html?return=<its URL>. Without it, "back" returns to the threshold. */
+/* "Voir le musée ↗" opens the national app in a new tab. ?return=<URL> overrides it (http/https only). */
+const MUSEUM_URL = 'https://nuitprincipalsupnum.netlify.app/';
 const params = new URLSearchParams(location.search);
-const RETURN = params.get('return');
+const RETURN = (u => /^https?:\/\//i.test(u || '') ? u : MUSEUM_URL)(params.get('return'));
 const LOW = params.get('quality') === 'low';   /* the national app's own quality flag: no second 3D scene */
 /* ---- embed bridge: ?embed=1 inside the national app's iframe. Messages to the parent window:
    proof:ready  (page loaded) · proof:result (case closed) · proof:close (visitor leaves: Échap, M, buttons).

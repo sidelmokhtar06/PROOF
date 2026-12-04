@@ -22,7 +22,7 @@ function enterWing(){
 }
 document.querySelectorAll('.museum-link').forEach(a => {
   if (EMBED){ a.textContent = 'Retour à l’aile I'; a.dataset.key = 'Échap'; a.addEventListener('click', e => { e.preventDefault(); toMuseum('close'); }); }
-  else if (RETURN) a.href = RETURN;
+  else if (RETURN){ a.href = RETURN; a.target = "_blank"; a.rel = "noopener"; }   /* new tab: the investigation stays open */
   else a.addEventListener('click', e => { e.preventDefault(); if (gate.hidden) go('open', {inter:false}); });
 });
 $('gEnter').onclick = enterWing;
