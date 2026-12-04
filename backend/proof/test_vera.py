@@ -7,7 +7,7 @@ from django.core.cache import cache
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from . import vera
+from . import vera, views
 from .tests import mock as load_mock, shape
 
 PAGE = "https://en.wikipedia.org/wiki/Gene_therapy"
@@ -285,6 +285,28 @@ class VeraSavedTests(TestCase):
         codes = [self.post(q, HTTP_X_PROOF_VISITOR=a).status_code for _ in range(3)]
         self.assertEqual(codes, [200, 200, 429])
         self.assertEqual(self.post(q, HTTP_X_PROOF_VISITOR=b).status_code, 200)  # same IP, another visitor
+
+
+class VeraChecksApiTests(TestCase):
+    """GET /api/vera/checks/: what hovering a card shows. It must never call the AI."""
+    def setUp(self):
+        cache.clear()
+        self.saved = {"M-07": {**load_mock("vera_ask.json"), "question": vera.precheck_question("M-07")}}
+        patcher = mock.patch.object(vera, "saved_checks", lambda: self.saved)
+        patcher.start(); self.addCleanup(patcher.stop)
+
+    def test_saved_checks_without_any_ai_call(self):
+        with mock.patch.object(vera, "call_llm", side_effect=AssertionError("no AI call")):
+            body = self.client.get("/api/vera/checks/").json()
+        self.assertEqual(shape(body), shape(load_mock("vera_checks.json")))
+        self.assertEqual((list(body["checks"]), body["checks"]["M-07"]["cached"]), (["M-07"], True))
+
+    def test_a_check_asked_live_is_shared_and_filtered_by_id(self):
+        live = {**load_mock("vera_ask.json"), "fiche_id": "M-03", "question": vera.precheck_question("M-03")}
+        cache.set(views._vera_key("M-03", vera.precheck_question("M-03")), live, 60)
+        cache.set(views._vera_key("M-05", "Autre question ?"), live, 60)  # another question: not a fiche check
+        body = self.client.get("/api/vera/checks/?ids=M-03,M-05,nope").json()
+        self.assertEqual(list(body["checks"]), ["M-03"])
 
 
 class PrecheckCommandTests(SimpleTestCase):

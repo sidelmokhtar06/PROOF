@@ -187,7 +187,7 @@ def vera_ask(request):
         return error("invalid_input", "Questions cannot include email addresses or phone numbers.", 400)
     if fiche_id and not vera.fiche_by_id(fiche_id):
         return not_found("Fiche")
-    key = "vera:" + hashlib.sha256(f"{fiche_id}|{vera.norm(question)}".encode()).hexdigest()
+    key = _vera_key(fiche_id, question)
     stream = "application/x-ndjson" in request.headers.get("Accept", "")
     known = cache.get(key) or vera.saved_answer(fiche_id, question)
     if known:  # instant, no AI call
@@ -206,6 +206,26 @@ def vera_ask(request):
 
 vera_ask.cls.throttle_scope = "vera"
 VERA_CACHE_SECONDS = 6 * 3600
+
+
+def _vera_key(fiche_id, question):
+    return "vera:" + hashlib.sha256(f"{fiche_id}|{vera.norm(question)}".encode()).hexdigest()
+
+
+@api_view(["GET"])
+def vera_checks(request):
+    """What Vera already knows about each fiche, without calling the AI: the checks saved ahead of time,
+    overridden by the same check asked live in the last 6 hours (by any visitor). The page reads it once
+    so hovering a card can show Vera's notes for free. Optional `?ids=M-01,M-07`."""
+    ids = [i for i in request.query_params.get("ids", "").split(",") if i] or         [f["id"] for f in vera.FICHES] + list(vera.PLANTED)
+    ids = [i for i in ids if vera.fiche_by_id(i)][:200]
+    checks = {i: a for i, a in vera.saved_checks().items() if i in ids}
+    live = cache.get_many([_vera_key(i, vera.precheck_question(i)) for i in ids])
+    for i in ids:
+        a = live.get(_vera_key(i, vera.precheck_question(i)))
+        if a:
+            checks[i] = a
+    return Response({"checks": {i: {**a, "cached": True} for i, a in checks.items()}})
 
 
 def _fallback(fiche_id):

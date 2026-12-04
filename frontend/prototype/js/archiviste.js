@@ -1,6 +1,7 @@
-/* PROOF Nocturne · "Demander à l'archiviste": the visitor asks Vera to check something online.
-   First version of the agreed design (docs/HANDOFF.md §7): live search steps, one seal language
-   (shape + word + colour, never colour alone), the code's verdict over the AI's. */
+/* PROOF Nocturne · Talk to Vera: a launcher bottom-right opens a conversation with the archivist.
+   Each question goes to the API (docs/HANDOFF.md §7); the answer keeps one seal language
+   (shape + word + colour, never colour alone) and the code's verdict over the AI's.
+   A fiche named in a question (M-07) stays in context for the follow-ups, shown as a chip the visitor can remove. */
 /* ============ archiviste ============ */
 const SEALS = {
   corroborated: {w:'Corroboré',      g:'✓', c:'ok',    say:'chime'},
@@ -18,64 +19,111 @@ const ASK_SUGG = [
   'La fiche M-03 est-elle exacte ?',
   'La fiche M-14 peut-elle être vérifiée aujourd’hui ?',
 ];
+const ASK_ERR = {
+  offline:'Les archives externes sont fermées cette nuit : le serveur PROOF ne répond pas.',
+  vera_unavailable:'Les archives externes sont fermées cette nuit. Réessayez dans un moment.',
+  timeout:'Je cherche depuis trop longtemps. Posez-moi une question plus précise.',
+  rate_limited:'J’ai beaucoup cherché ce soir. Réessayez dans un moment.',
+  not_found:'Cette fiche n’existe pas dans les archives.',
+};
+const ALL_FICHES = [...BASE, ...PLANTED, ...OTHER];
+const ficheRow = id => ALL_FICHES.find(r => r[0] === id);
 const seal = (s, big, strength) => { const k = SEALS[s] || SEALS.not_found;
   const weak = strength === 'weak' ? '<small> · source faible</small>' : '';
   return `<span class="seal s-${k.c}${big ? ' big' : ''}${weak ? ' weak' : ''}"><i aria-hidden="true">${k.g}</i>${k.w}${weak}</span>`; };
 
-let askCtl = null, askOpener = null;
-const ask = $('ask'), askQ = $('askQ'), askLog = $('askLog'), askOut = $('askOut');
-$('askSugg').innerHTML = ASK_SUGG.map(q => `<button type="button" class="chip">${esc(q)}</button>`).join('');
+const ask = $('ask'), askQ = $('askQ'), thread = $('askThread'), fab = $('veraFab'), askCtx = $('askCtx'), askState = $('askState');
+let askCtl = null, askOpener = null, ctxFiche = null, asked = 0;
 
+/* ---- open / close ---- */
 function openAsk(question){
-  if (ask.hidden){ askOpener = document.activeElement; ask.hidden = false; }
+  if (ask.hidden){
+    askOpener = document.activeElement; ask.hidden = false;
+    fab.setAttribute('aria-expanded', 'true'); document.body.classList.add('ask-open');
+    if (!thread.children.length) greet();
+  }
   apiWarm();
-  if (question){ askQ.value = question; }
-  askQ.focus();
+  if (question) askQ.value = question;
+  grow(); askQ.focus();
 }
 function closeAsk(){
-  askCtl?.abort(); ask.hidden = true;
-  askOpener?.focus?.(); askOpener = null;
+  ask.hidden = true; fab.setAttribute('aria-expanded', 'false'); document.body.classList.remove('ask-open');
+  (askOpener && askOpener !== document.body ? askOpener : fab).focus?.(); askOpener = null;
 }
 
-function logLine(html, key){
-  const li = document.createElement('li'); li.innerHTML = html; if (key) li.dataset.k = key;
-  askLog.append(li); return li;
+/* ---- the thread ---- */
+function bubble(who, html){
+  const li = document.createElement('li'); li.className = 'msg ' + who; li.innerHTML = html;
+  thread.append(li); thread.scrollTop = thread.scrollHeight; return li;
+}
+function greet(){
+  bubble('vera', `<p class="ask-a">Bonsoir. Je suis Vera, l’archiviste du musée. Demandez-moi ce que vous voulez sur les fiches : une date, une découverte, une source. Je cherche, je cite, vous décidez.</p>
+    <div class="ask-sugg">${ASK_SUGG.map(q => `<button type="button" class="chip">${esc(q)}</button>`).join('')}</div>`);
+}
+function resetAsk(){
+  askCtl?.abort(); askCtl = null; thread.innerHTML = ''; asked = 0; setCtx(null); setBusy(false);
+  $('askReset').hidden = true; greet(); askQ.focus();
+}
+
+/* ---- the fiche in context ---- */
+function setCtx(id){
+  ctxFiche = id && ficheRow(id) ? id : null;
+  askCtx.hidden = !ctxFiche;
+  askCtx.innerHTML = ctxFiche ? `<span class="meta">À propos de</span><b>${esc(ctxFiche)}</b><span class="t">${esc(ficheRow(ctxFiche)[1])}</span>
+    <button type="button" class="ask-icon sm" id="askCtxX" aria-label="Ne plus parler de ${esc(ctxFiche)}" title="Retirer"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>` : '';
+}
+askCtx.addEventListener('click', e => { if (e.target.closest('#askCtxX')){ setCtx(null); askQ.focus(); } });
+
+/* ---- composer ---- */
+function grow(){ askQ.style.height = 'auto'; askQ.style.height = Math.min(askQ.scrollHeight, 132) + 'px'; }
+function setBusy(on){
+  ask.classList.toggle('busy', on); fab.classList.toggle('talking', on); ask.querySelector('.ask-head').classList.toggle('talking', on);
+  askState.textContent = on ? 'Vera cherche dans les archives…' : 'Archiviste du musée · cherche en ligne';
+  const b = $('askSend'); b.classList.toggle('stop', on); b.setAttribute('aria-label', on ? 'Arrêter la recherche' : 'Envoyer');
+  b.innerHTML = on
+    ? '<svg class="ic" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>'
+    : '<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
 }
 
 async function submitAsk(question){
-  question = question.trim(); if (!question) return;
-  askCtl?.abort(); const ctl = askCtl = new AbortController();
-  const ficheId = (question.match(/\b([A-Z]-\d{2})\b/) || [])[1] || null;
-  askLog.innerHTML = ''; askOut.innerHTML = ''; ask.classList.add('busy');
+  question = question.trim(); if (!question || askCtl) return;
+  const named = (question.toUpperCase().match(/\b([A-Z]-\d{2})\b/) || [])[1] || null;
+  if (named) setCtx(named);
+  const ficheId = named || ctxFiche;
+  askQ.value = ''; grow();
+  bubble('me', `<p>${esc(question)}</p>${ficheId && !named ? `<span class="meta">à propos de ${esc(ficheId)}</span>` : ''}`);
+  const msg = bubble('vera pending', `<ol class="ask-log"><li>Je lis votre question…</li></ol>`), log = msg.querySelector('.ask-log');
+  const line = (html, key) => { const li = document.createElement('li'); li.innerHTML = html; if (key) li.dataset.k = key; log.append(li); thread.scrollTop = thread.scrollHeight; return li; };
+  const ctl = askCtl = new AbortController(); setBusy(true);
+  asked++; $('askReset').hidden = false;
   const t0 = performance.now();
   try {
     const a = await askVera(question, {ficheId, signal:ctl.signal, onEvent: e => {
-      if (e.type === 'thinking') logLine(e.turn === 1 ? 'Vera lit la question…' : 'Vera compare ce qu’elle a trouvé…');
-      else if (e.type === 'provider_fallback') logLine('Gemini est indisponible. Vera essaie OpenRouter.');
-      else if (e.type === 'search') logLine(`<b>${TOOL_NAME[e.tool] || e.tool}</b> · « ${esc(e.input)} » <span class="st">…</span>`, e.tool + '|' + e.input);
+      if (e.type === 'thinking'){ if (e.turn > 1) line('Je compare ce que j’ai trouvé…'); }
+      else if (e.type === 'provider_fallback') line('Gemini est indisponible. J’essaie OpenRouter.');
+      else if (e.type === 'search') line(`<b>${TOOL_NAME[e.tool] || e.tool}</b> · « ${esc(e.input)} » <span class="st">…</span>`, e.tool + '|' + e.input);
       else if (e.type === 'step'){
-        const li = [...askLog.children].find(x => x.dataset.k === e.tool + '|' + e.input && !x.dataset.done);
+        const li = [...log.children].find(x => x.dataset.k === e.tool + '|' + e.input && !x.dataset.done);
         if (li){ li.dataset.done = 1; li.querySelector('.st').textContent = e.results ? `${e.results} résultat${e.results > 1 ? 's' : ''} · ${(e.ms / 1000).toFixed(1)} s` : 'rien'; }
       }
     }});
-    if (ctl !== askCtl) return;
-    renderAnswer(a, performance.now() - t0);
+    renderAnswer(msg, a, performance.now() - t0);
   } catch (e){
-    if (ctl !== askCtl || e.code === 'cancelled') return;
-    const msg = {offline:'Les archives externes sont fermées cette nuit : le serveur PROOF ne répond pas.',
-                 vera_unavailable:'Les archives externes sont fermées cette nuit. Réessayez dans un moment.',
-                 timeout:'Vera cherche trop longtemps. Réessayez avec une question plus précise.',
-                 rate_limited:'Vera a beaucoup cherché ce soir. Réessayez dans un moment.',
-                 not_found:'Cette fiche n’existe pas dans les archives.'}[e.code] || e.message || 'Erreur.';
-    askOut.innerHTML = `<p class="ask-err">${esc(msg)}</p>`;
-  } finally { if (ctl === askCtl) ask.classList.remove('busy'); }
+    msg.classList.remove('pending');
+    msg.innerHTML = e.code === 'cancelled'
+      ? '<p class="ask-err">Recherche arrêtée.</p>'
+      : `<p class="ask-err">${esc(ASK_ERR[e.code] || e.message || 'Erreur.')}</p>`;
+  } finally {
+    if (ctl === askCtl){ askCtl = null; setBusy(false); }
+    thread.scrollTop = thread.scrollHeight;
+  }
 }
 
-function renderAnswer(a, ms){
+function renderAnswer(msg, a, ms){
   const k = SEALS[a.status] || SEALS.not_found;
   if (sfx[k.say]) sfx[k.say]();
   const overruled = a.model_status && a.model_status !== a.status
-    ? `<p class="ask-over">Vera proposait ${seal(a.model_status)} Les preuves vérifiées ne suivent pas : ${seal(a.status)}</p>` : '';
+    ? `<p class="ask-over">Je proposais ${seal(a.model_status)} Les preuves vérifiées ne suivent pas : ${seal(a.status)}</p>` : '';
   const dates = a.dates.length ? `<ul class="ask-dates">${a.dates.map(d =>
     `<li><span class="y">${d.year}</span>${seal(d.status, false, d.strength)}${d.source_year && d.source_year !== d.year ? `<span class="meta">sources : ${d.source_year}</span>` : ''}</li>`).join('')}</ul>` : '';
   const ev = a.evidence.map(e => `<li class="slip${e.quote_found && e.on_topic !== false ? '' : ' bad'}">
@@ -86,23 +134,30 @@ function renderAnswer(a, ms){
         : e.quote_trimmed ? 'Citation coupée à ce que dit vraiment la page.' : 'Citation retrouvée mot pour mot.'}
         ${/^https?:/.test(e.url) ? ` · <a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">ouvrir</a>` : ''}</div>
     </li>`).join('');
-  /* the live search log folds into one line under the answer; it reopens on click */
-  const n = a.steps.length, trace = n && askLog.children.length
-    ? `<details class="ask-trace"><summary>${n} recherche${n > 1 ? 's' : ''} · ${(ms / 1000).toFixed(1)} s</summary><ol class="ask-log">${askLog.innerHTML}</ol></details>` : '';
-  askLog.innerHTML = ''; ask.classList.add('asked');
-  askOut.innerHTML = `
-    ${a.fallback ? `<p class="ask-err">Les archives externes sont fermées cette nuit. Voici la vérification du ${new Date(a.checked_at).toLocaleDateString('fr-FR', {day:'numeric', month:'long'})} pour ${esc(a.fiche_id)}.</p>` : ''}
+  const n = a.evidence.length, sources = n
+    ? `<details class="ask-fold"${n <= 2 ? ' open' : ''}><summary>${n} source${n > 1 ? 's' : ''} citée${n > 1 ? 's' : ''}</summary><ol class="ask-ev">${ev}</ol></details>` : '';
+  /* the live search log folds into one line; it reopens on click */
+  const log = msg.querySelector('.ask-log'), s = a.steps.length;
+  const trace = s && log ? `<details class="ask-fold"><summary>${s} recherche${s > 1 ? 's' : ''} · ${(ms / 1000).toFixed(1)} s</summary><ol class="ask-log">${log.innerHTML}</ol></details>` : '';
+  msg.classList.remove('pending');
+  msg.innerHTML = `
+    ${a.fallback ? `<p class="ask-err">Les archives externes sont fermées cette nuit. Voici ma vérification du ${new Date(a.checked_at).toLocaleDateString('fr-FR', {day:'numeric', month:'long'})} pour ${esc(a.fiche_id)}.</p>` : ''}
     <div class="ask-verdict">${seal(a.status, true, a.strength)}${a.fiche_id ? `<span class="meta">${esc(a.fiche_id)}</span>` : ''}</div>
-    <p class="ask-a">${esc(a.answer)}</p>${overruled}${dates}
-    ${ev ? `<ol class="ask-ev">${ev}</ol>` : ''}
-    ${trace}
+    <p class="ask-a">${esc(a.answer)}</p>${overruled}${dates}${sources}${trace}
     <p class="meta">${a.cached ? 'Déjà vérifiée · ' + new Date(a.checked_at).toLocaleString('fr-FR') : 'Vérifié en ' + (ms / 1000).toFixed(1) + ' s'}${a.model ? ' · ' + esc(a.model.split('/').pop()) : ''}</p>`;
   if (a.fiche_id && S.scene === 'room') ping([a.fiche_id]);
+  if (typeof noteAnswer === 'function') noteAnswer(a);   /* the table's notes (veranotes.js) learn it too */
 }
 
-$('askForm').addEventListener('submit', e => { e.preventDefault(); submitAsk(askQ.value); });
-$('askSugg').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b){ askQ.value = b.textContent; submitAsk(b.textContent); } });
+/* ---- wiring ---- */
+$('askForm').addEventListener('submit', e => { e.preventDefault(); if (askCtl) askCtl.abort(); else submitAsk(askQ.value); });
+askQ.addEventListener('input', grow);
+/* Enter sends, Shift+Enter makes a new line */
+askQ.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); if (!askCtl) submitAsk(askQ.value); } });
+thread.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) submitAsk(b.textContent); });
 $('askClose').onclick = closeAsk;
+$('askReset').onclick = resetAsk;
+fab.onclick = () => ask.hidden ? openAsk() : closeAsk();
 $('bAsk').onclick = () => openAsk();
 /* "/" opens it from anywhere (outside text fields); Escape closes it before any other Escape action */
 window.addEventListener('keydown', e => {

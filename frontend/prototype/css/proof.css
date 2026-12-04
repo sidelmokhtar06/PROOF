@@ -62,7 +62,7 @@ button{cursor:pointer}
 .chap em{font-style:normal}
 .slots{display:flex;align-items:center;gap:6px}
 .slots .lab{font:400 13px/1 var(--frame);color:var(--muted);margin-right:4px}
-.slot{width:32px;height:28px;border-radius:6px;border:1px solid var(--line-2);background:none;font:400 12px/1 var(--mono);color:var(--muted);display:grid;place-items:center;transition:all .3s var(--ease)}
+.slot{width:32px;height:28px;border-radius:6px;border:1px solid var(--line-2);background:none;font:400 12px/1 var(--mono);color:var(--paper-2);display:grid;place-items:center;transition:all .3s var(--ease)}
 .slot.found{border-color:rgba(239,116,70,.45);color:var(--fluo);background:none}
 .slot.confirmed,.slot.rejected,.slot.needs_info{border:1px solid var(--uv-line);color:var(--uv);background:var(--uv-soft)}
 .slot.pop{animation:pop .6s var(--ease)}
@@ -85,7 +85,7 @@ button{cursor:pointer}
 @media (hover:hover){.ctl:hover{background-size:100% 1px;color:#fff}}
 .ctl[aria-pressed="false"]{color:var(--muted)}
 .hctl .utility-items{gap:8px 20px}
-.ambience-panel .ctl{background:var(--ink-2);border-radius:8px;padding-inline:12px}
+.ambience-panel .ctl{background:var(--ink-2);border-radius:8px;padding-inline:12px;color:var(--paper-2)}
 select.ctl{appearance:none;padding-right:18px;background-color:transparent;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 13px) 50%,calc(100% - 8px) 50%;background-size:5px 5px;background-repeat:no-repeat}
 select.ctl option{background:var(--ink)}
 
@@ -516,47 +516,116 @@ textarea:focus,.inp:focus{outline:none;border-color:var(--uv-line)}
 @media (max-width:640px){.g-plate{display:none!important}.g-acts .btn{flex:1 1 140px}.g-left{top:calc(140px + env(safe-area-inset-top,0px))}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.olines span,.cartel,.oq,.open .acts,.credits li{opacity:1}}
 
-/* ============ Demander à l'archiviste (Vera's online checks) ============
-   A side panel on desktop, a bottom sheet on phones. Seals pair a shape and a word with the colour:
+/* ============ Parler à Vera (the archivist's online checks, as a conversation) ============
+   A launcher bottom-right opens a chat panel anchored to it (a bottom sheet on phones).
+   Vera speaks on the graphite surface, the visitor on a lighter step; violet only for her voice bars and focus.
+   Seals pair a shape and a word with the colour:
    ✓ corroboré (mint) · ◐ à nuancer · ✕ contredit (orange) · ○ introuvable · ▨ non vérifiable · ? non étayé. */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ask{position:fixed;z-index:70;top:calc(var(--hud) + env(safe-area-inset-top,0px) + 12px);right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(460px,calc(100% - 32px));display:flex;flex-direction:column;gap:14px;padding:20px;overflow-y:auto;background:var(--ink);border:1px solid var(--line-2);border-radius:14px;animation:askIn .35s var(--ease)}
-@keyframes askIn{from{opacity:0;transform:translateY(8px)}}
-@media (max-width:760px){.ask{top:auto;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));width:auto;max-height:78vh;border-radius:14px 14px 10px 10px}}
-.ask-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.ask-t{margin:0;font:400 20px/26px var(--display)}
-.ask-form{display:flex;gap:8px}
-.ask-form input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line-2);background:var(--ink-2);color:var(--paper)}
-.ask-form input::placeholder{color:var(--muted)}
-.ask-form input:focus-visible{outline:2px solid var(--uv);outline-offset:1px}
+.vera-av{flex:none;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--ink-3);border:1px solid var(--uv-line)}
+.vera-av .bars{height:14px;gap:3px}
+.vera-av .bars i{width:2px;height:6px}
+.vera-av .bars i:nth-child(2){height:12px}
+.talking .vera-av .bars i,.vera-fab.talking .bars i{animation:bar .4s var(--ease) infinite alternate}
+
+/* launcher */
+.vera-fab{position:fixed;z-index:92;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));
+  display:flex;align-items:center;gap:12px;min-height:56px;padding:9px 16px 9px 10px;border-radius:999px;
+  background:var(--ink-2);border:1px solid var(--line-2);color:var(--paper);text-align:left;
+  box-shadow:0 12px 32px rgba(0,0,0,.45);transition:transform .2s var(--ease),border-color .2s var(--ease),background-color .2s var(--ease);animation:fabIn .6s var(--ease) both}
+@keyframes fabIn{from{opacity:0;transform:translateY(12px)}}
+@media (hover:hover){.vera-fab:hover{border-color:var(--uv-line);background:var(--ink-3)}}
+.vera-fab:active{transform:scale(.97)}
+.vera-fab-t{display:grid;gap:1px}
+.vera-fab-t b{font:500 14px/18px var(--sans)}
+.vera-fab-t small{font:400 12px/16px var(--sans);color:var(--paper-2)}
+.vera-fab .kbd{margin-left:2px;color:var(--paper-2)}
+.ask-open .vera-fab{opacity:0;pointer-events:none;transform:scale(.9)}
+/* overlays and side drawers own the screen while they are open */
+body:has(.drawer:not([hidden])) .vera-fab,body:has(#confront:not([hidden])) .vera-fab,
+body:has(#clue:not([hidden])) .vera-fab,body:has(#inter:not([hidden])) .vera-fab{opacity:0;pointer-events:none}
+/* keep the centred subtitles clear of the launcher */
+@media (min-width:761px) and (max-width:1320px){.sub{width:min(820px,calc(100% - 520px))}}
+@media (max-width:760px){
+  .vera-fab{padding:9px;min-height:0}
+  .vera-fab-t,.vera-fab .kbd{display:none}
+  .vera-av{width:40px;height:40px}
+  .dock-on .vera-fab{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+  .sub{width:calc(100% - 112px);left:16px;transform:none;justify-content:flex-start}
+}
+
+/* panel */
+.ask{position:fixed;z-index:94;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));
+  width:min(420px,calc(100% - 32px));height:min(680px,calc(100dvh - var(--hud) - 40px - env(safe-area-inset-top,0px)));
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+  background:var(--ink);border:1px solid var(--line-2);border-radius:18px;box-shadow:0 24px 64px rgba(0,0,0,.55);
+  transform-origin:bottom right;animation:askIn .35s var(--ease)}
+@keyframes askIn{from{opacity:0;transform:translateY(10px) scale(.97)}}
+@media (max-width:760px){.ask{left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:max(8px,env(safe-area-inset-bottom,0px));width:auto;height:min(86dvh,720px);border-radius:18px 18px 14px 14px;transform-origin:bottom center}}
+.ask-head{display:flex;align-items:center;gap:12px;padding:14px 12px 14px 16px;border-bottom:1px solid var(--line)}
+.ask-id{flex:1;min-width:0;display:grid;gap:1px}
+.ask-t{margin:0;font:500 16px/20px var(--display)}
+.ask-state{font:400 12px/16px var(--sans);color:var(--paper-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.busy .ask-state{color:var(--paper)}
+.ask-icon{flex:none;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:10px;border:0;background:none;color:var(--paper-2);transition:background-color .15s var(--ease),color .15s var(--ease)}
+.ask-icon.sm{width:28px;height:28px;border-radius:8px}
+.ask-icon[hidden]{display:none}
+@media (hover:hover){.ask-icon:hover{background:var(--ink-3);color:var(--paper)}}
+
+/* thread */
+.ask-thread{margin:0;padding:18px 16px 8px;list-style:none;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.msg{max-width:100%;animation:msgIn .35s var(--ease) both}
+@keyframes msgIn{from{opacity:0;transform:translateY(6px)}}
+.msg.me{align-self:flex-end;max-width:85%;display:grid;justify-items:end;gap:4px}
+.msg.me p{margin:0;padding:10px 14px;border-radius:16px 16px 4px 16px;background:var(--ink-3);font:400 15px/22px var(--sans);overflow-wrap:anywhere;white-space:pre-wrap}
+.msg.vera{align-self:flex-start;width:100%;display:grid;gap:12px;padding:14px 16px;border-radius:4px 16px 16px 16px;background:var(--ink-2);border:1px solid var(--line)}
+.msg.vera.pending{width:auto;max-width:100%}
 .ask-sugg{display:flex;flex-wrap:wrap;gap:6px}
 .chip{min-height:32px;padding:6px 12px;border-radius:999px;border:1px solid var(--line-2);background:none;color:var(--paper-2);font:400 13px/18px var(--sans);text-align:left}
 @media (hover:hover){.chip:hover{color:var(--paper);border-color:var(--uv-line)}}
 .ask-log{margin:0;padding:0;list-style:none;display:grid;gap:4px;font:400 12px/18px var(--mono);color:var(--paper-2)}
-.ask-log:empty{display:none}
-.ask-log li{animation:askIn .3s var(--ease)}
+.ask-log li{animation:msgIn .3s var(--ease)}
 .ask-log b{font-weight:500;color:var(--paper)}
 .ask-log .st{color:var(--muted)}
-.ask.busy .ask-log li:last-child::after{content:"";display:inline-block;width:6px;height:6px;margin-left:8px;border-radius:50%;background:var(--uv);animation:askDot 1s ease-in-out infinite}
+.msg.pending .ask-log li:last-child::after{content:"";display:inline-block;width:6px;height:6px;margin-left:8px;border-radius:50%;background:var(--uv);animation:askDot 1s ease-in-out infinite}
 @keyframes askDot{50%{opacity:.25}}
-.ask-out:empty{display:none}
-.ask-out{display:grid;gap:12px}
 .ask-verdict{display:flex;align-items:center;gap:12px}
-.ask-a{margin:0;font:400 16px/24px var(--sans)}
+.ask-a{margin:0;font:400 15px/23px var(--sans)}
 .ask-over{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--paper-2)}
 .ask-dates{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 14px}
 .ask-dates li{display:flex;align-items:center;gap:8px}
 .ask-dates .y{font:500 13px/1 var(--mono)}
-.ask-ev{margin:0;padding:0;list-style:none;display:grid;gap:8px}
-.slip{padding:12px 14px;border-radius:8px;background:var(--card);color:var(--card-ink);display:grid;gap:6px;animation:askIn .4s var(--ease) both}
+.ask-ev{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.slip{padding:12px 14px;border-radius:8px;background:var(--card);color:var(--card-ink);display:grid;gap:6px;animation:msgIn .4s var(--ease) both}
 .slip:nth-child(2){animation-delay:.08s}.slip:nth-child(3){animation-delay:.16s}.slip:nth-child(4){animation-delay:.24s}
 .slip .meta{color:var(--card-2)}
 .slip .meta b{color:var(--card-ink);font-weight:500}
 .slip a{color:var(--card-ink)}
 .slip q{font:400 14px/21px var(--sans);quotes:"« " " »"}
 .slip.bad q{text-decoration:line-through;text-decoration-color:var(--fluo);color:var(--card-2)}
+.ask-fold summary{cursor:pointer;width:max-content;min-height:32px;display:flex;align-items:center;gap:8px;font:400 12px/18px var(--mono);color:var(--paper-2)}
+.ask-fold summary:hover{color:var(--paper)}
+.ask-fold .ask-log{margin-top:4px}
+.ask-fold+.ask-fold{margin-top:-10px}
 .ask-err{margin:0;color:var(--paper-2)}
-.ask-note{margin:auto 0 0;font:400 12px/18px var(--mono);color:var(--muted)}
+
+/* composer */
+.ask-form{display:grid;gap:8px;padding:10px 12px 12px;border-top:1px solid var(--line);background:var(--ink)}
+.ask-ctx{display:flex;align-items:center;gap:8px;min-width:0;padding:4px 4px 4px 12px;border-radius:10px;background:var(--uv-soft);font-size:13px;line-height:18px}
+.ask-ctx[hidden]{display:none}
+.ask-ctx b{font:500 12px/16px var(--mono)}
+.ask-ctx .t{flex:1;min-width:0;color:var(--paper-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ask-box{display:flex;align-items:flex-end;gap:8px;padding:6px 6px 6px 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--ink-2);transition:border-color .15s var(--ease)}
+.ask-box:focus-within{border-color:var(--uv-line)}
+.ask-box textarea{flex:1;min-width:0;min-height:36px;max-height:132px;padding:7px 0;border:0;background:none;resize:none;font:400 15px/22px var(--sans);color:var(--paper)}
+.ask-box textarea:focus{outline:0}
+.ask-box textarea::placeholder{color:var(--muted)}
+.ask-send{flex:none;display:inline-grid;place-items:center;width:36px;height:36px;border-radius:10px;border:0;background:var(--paper);color:var(--night);transition:transform .15s var(--ease),opacity .15s var(--ease)}
+.ask-send:active{transform:scale(.94)}
+.ask-send.stop{background:var(--ink-3);color:var(--paper)}
+.ask-note{margin:0;font:400 11px/16px var(--mono);color:var(--muted);text-align:center}
+
+/* seals */
 .seal{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border-radius:999px;border:1px solid currentColor;font:500 12px/16px var(--sans);white-space:nowrap}
 .seal i{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-style:normal;font-size:11px;line-height:1;background:currentColor}
 .seal i{color:inherit}
@@ -567,12 +636,61 @@ textarea:focus,.inp:focus{outline:none;border-color:var(--uv-line)}
 .seal.s-hatch{color:var(--paper-2)}.seal.s-hatch i{background:repeating-linear-gradient(45deg,currentColor 0 2px,transparent 2px 5px)}
 .seal.big{padding:6px 16px 6px 6px;font-size:16px;line-height:22px}
 .seal.big i{width:28px;height:28px;font-size:15px}
-.ask-verdict .seal.big{animation:sealIn .5s var(--ease)}
-@keyframes sealIn{from{opacity:0;transform:scale(1.25) rotate(-4deg)}}
-@media (prefers-reduced-motion:reduce){.ask,.ask-log li,.slip,.ask-verdict .seal.big{animation:none}.ask.busy .ask-log li:last-child::after{animation:none}}
-.ask.asked .ask-sugg{display:none}
-.ask-trace summary{cursor:pointer;min-height:32px;display:flex;align-items:center;font:400 12px/18px var(--mono);color:var(--paper-2)}
-.ask-trace summary:hover{color:var(--paper)}
-.ask-trace .ask-log{margin-top:6px}
 .seal small{font:inherit;font-weight:400;opacity:.8}
 .seal.weak{border-style:dashed}
+.ask-verdict .seal.big{animation:sealIn .5s var(--ease)}
+@keyframes sealIn{from{opacity:0;transform:scale(1.25) rotate(-4deg)}}
+@media (prefers-reduced-motion:reduce){
+  .vera-fab,.ask,.msg,.ask-log li,.slip,.ask-verdict .seal.big{animation:none}
+  .msg.pending .ask-log li:last-child::after,.talking .vera-av .bars i,.vera-fab.talking .bars i{animation:none}
+  .ask-thread{scroll-behavior:auto}
+}
+
+/* Vera's notes on the table (js/veranotes.js): rest on a fiche, the words she searched rise like dust in the lamp,
+   then condense into a paper slip with her seal. Moving to another fiche dissolves it. No sparkles: the cloud is her search. */
+.vn{position:fixed;z-index:45;width:268px;pointer-events:auto;opacity:0;transform:translateY(4px);filter:blur(5px);transition:opacity .35s var(--ease),transform .45s var(--ease),filter .45s var(--ease)}
+.vn.on{opacity:1;transform:none;filter:none}
+.vn.off{opacity:0;transform:translateY(-10px) scale(.98);filter:blur(7px);pointer-events:none;transition-duration:.4s}
+.vn[data-side="l"]{transform-origin:right top}.vn[data-side="r"]{transform-origin:left top}
+.vn-cloud{position:absolute;z-index:2;left:50%;top:30px;width:0;height:0;pointer-events:none}
+.vn[data-side="r"] .vn-cloud{left:8px}.vn[data-side="l"] .vn-cloud{left:calc(100% - 8px)}.vn[data-side="b"] .vn-cloud{top:0}
+.vn-mist{position:absolute;left:-130px;top:-90px;width:260px;height:180px;border-radius:50%;background:radial-gradient(closest-side,rgba(146,130,240,.30),rgba(146,130,240,.10) 55%,transparent);filter:blur(14px);opacity:0;transform:scale(.6);transition:opacity .6s var(--ease),transform .9s var(--ease)}
+.vn-mist.b{left:-90px;top:-70px;width:200px;height:130px;background:radial-gradient(closest-side,rgba(236,235,230,.16),transparent 70%);animation:vnBreath 3.2s ease-in-out infinite alternate}
+.vn.searching .vn-mist{opacity:1;transform:scale(1)}
+.vn.off .vn-mist{opacity:0;transform:scale(1.25) translateY(-14px)}
+@keyframes vnBreath{to{transform:translate(18px,-8px) scale(1.12)}}
+.vn-w{position:absolute;left:0;top:0;white-space:nowrap;font:500 11px/1 var(--mono);color:var(--paper);text-shadow:0 0 2px var(--night),0 0 3px var(--night),0 0 12px rgba(146,130,240,.9);opacity:0;animation:vnRise 2.4s var(--ease) forwards}
+@keyframes vnRise{
+  0%{opacity:0;transform:translate(calc(var(--x) - 50%),calc(var(--y) + 18px)) rotate(var(--r)) scale(.9);filter:blur(3px)}
+  22%{opacity:.95;filter:none}
+  100%{opacity:0;transform:translate(calc(var(--x) * 1.5 - 50%),calc(var(--y) - 46px)) rotate(var(--r)) scale(1.04);filter:blur(2px)}}
+.vn:not(.searching) .vn-w{animation-duration:.5s}
+.vn-slip{position:relative;padding:12px 14px 13px;border-radius:8px;background:var(--card);color:var(--card-ink);border:1px solid transparent;box-shadow:0 18px 36px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.6);display:grid;gap:8px;transition:background-color .55s var(--ease),color .55s var(--ease),border-color .55s var(--ease),box-shadow .55s var(--ease)}
+.vn.searching .vn-slip{background:rgba(236,235,230,.05);color:var(--paper);border-color:rgba(146,130,240,.28);box-shadow:0 18px 36px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.vn-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:500 10px/14px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--card-2)}
+.vn.searching .vn-h,.vn.searching .vn-m{color:var(--paper-2)}
+.vn-body{display:grid;gap:8px}
+.vn-a{margin:0;font:400 13px/19px var(--sans);display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.vn-m{margin:0;font:400 11px/15px var(--mono);color:var(--card-2);overflow-wrap:anywhere}
+.vn-wait{margin:0;font:400 13px/19px var(--sans);color:var(--paper);animation:vnPulse 1.4s ease-in-out infinite alternate}
+@keyframes vnPulse{from{opacity:.55}to{opacity:1}}
+.vn-btn{justify-self:start;display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:4px 12px;border:1px solid rgba(28,25,37,.28);border-radius:999px;background:none;color:var(--card-ink);font:500 11px/16px var(--frame);letter-spacing:.08em;text-transform:uppercase;transition:background-color .2s var(--ease),border-color .2s var(--ease)}
+.vn-btn kbd{font:500 10px/1 var(--mono);color:var(--card-2)}
+@media (hover:hover){.vn-btn:not([disabled]):hover{background:rgba(28,25,37,.07);border-color:rgba(28,25,37,.5)}}
+.vn-btn[disabled]{opacity:.45;cursor:default}
+.vn.searching .vn-btn{color:var(--paper);border-color:var(--line-2)}.vn.searching .vn-btn kbd{color:var(--paper-2)}
+/* seals printed on paper need darker inks than on the night background */
+.vn-slip .seal.s-ok,.c-vera.s-ok{color:#1d7048}.vn-slip .seal.s-ok i{background:#1d7048;color:var(--card)}
+.vn-slip .seal.s-fluo,.c-vera.s-fluo{color:#a83f16}.vn-slip .seal.s-fluo i{background:#a83f16;color:var(--card)}
+.vn-slip .seal.s-warm,.c-vera.s-warm{color:#8a4e22}
+.vn-slip .seal.s-dim,.vn-slip .seal.s-hatch,.c-vera.s-dim,.c-vera.s-hatch{color:var(--card-2)}
+.vn.settle .vn-seal .seal{animation:sealIn .5s var(--ease)}
+/* the seal Vera leaves on a card once her notes were seen */
+.c-vera{display:inline-grid;place-items:center;width:14px;height:14px;margin-left:6px;vertical-align:-2px;border:1px solid currentColor;border-radius:50%;font:600 8px/1 var(--sans);font-style:normal;animation:sealIn .5s var(--ease)}
+.c-vera.s-dim{border-style:dashed}
+/* Vera is searching this fiche: a dashed violet ring turns next to its ID, wherever the pointer is */
+.card.vn-busy .c-id{position:relative}
+.card.vn-busy .c-id::after{content:"";position:absolute;right:-20px;top:50%;width:12px;height:12px;margin-top:-7px;border:1.5px dashed var(--uv);border-radius:50%;animation:vnSpin 1.6s linear infinite}
+@keyframes vnSpin{to{transform:rotate(360deg)}}
+.vn-t{font:500 12px/1 var(--mono);color:var(--paper-2)}
+@media (prefers-reduced-motion:reduce){.vn-w,.vn-mist{display:none}.vn,.vn.off{filter:none;transform:none}}

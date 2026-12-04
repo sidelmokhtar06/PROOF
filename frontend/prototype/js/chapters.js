@@ -25,6 +25,7 @@ function buildCards(){
       <span class="c-flag"></span><span class="c-stamp"></span></div>`;
   }).join('');
   updateCards();
+  if (typeof vnSeen !== 'undefined') vnSeen.forEach(vnPin);   /* Vera's seals stay on the cards (veranotes.js) */
 }
 function updateCards(){
   const c = compute();
