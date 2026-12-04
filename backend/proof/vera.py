@@ -37,7 +37,8 @@ GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 MAX_SEARCH_ROUNDS = 3   # model turns that may search; parallel searches in one turn count once
 MAX_MODEL_CALLS = 6
 UA = "PROOF-museum-checker/0.1"
-DAILY_CALLS = int(os.environ.get("VERA_DAILY_CALLS", "45"))  # model calls per day for everyone (free tier ≈ 50)
+DAILY_CALLS = int(os.environ.get("VERA_DAILY_CALLS", "45"))  # model calls per day per provider, everyone together (free tier ≈ 50)
+TAVILY_MONTHLY_CALLS = int(os.environ.get("TAVILY_MONTHLY_CALLS", "900"))  # web searches per month (free plan ≈ 1,000)
 
 # Model statuses (French, as in the instructions) -> API statuses.
 STATUS = {"corrobore": "corroborated", "a_nuancer": "to_qualify", "contredit": "contradicted",
@@ -210,8 +211,13 @@ def _wikipedia(requete, langue):
 
 
 def _web(requete):
-    d = json.loads(_get("https://api.tavily.com/search", {"query": requete, "max_results": 4, "search_depth": "basic"},
-                        {"Authorization": "Bearer " + os.environ["TAVILY_API_KEY"]}))
+    _spend_search()
+    try:
+        d = json.loads(_get("https://api.tavily.com/search", {"query": requete, "max_results": 4, "search_depth": "basic"},
+                            {"Authorization": "Bearer " + os.environ["TAVILY_API_KEY"]}))
+    except Exception:
+        _bump("vera:tavily:" + _today()[:7], 40 * 86400, -1)  # a failed search used no credit
+        raise
     results = d.get("results", [])
     return ([{"url": r["url"], "titre": r.get("title", ""), "qualite": source_quality(r["url"]),
               "extrait": r.get("content", "")[:800]} for r in results],
@@ -255,7 +261,10 @@ class Session:
     def chercher_web(self, requete):
         if not os.environ.get("TAVILY_API_KEY"):
             return {"erreur": "Recherche web indisponible. Utilise Wikipédia."}
-        return self._use(("web", requete), lambda: _web(requete))
+        try:
+            return self._use(("web", requete), lambda: _web(requete))
+        except VeraUnavailable:  # monthly search budget used up: Wikipedia is still free
+            return {"erreur": "Recherche web indisponible. Utilise Wikipédia."}
 
     def lire_page(self, url):
         if not _public_http_url(url):
@@ -290,18 +299,70 @@ TOOLS = [
 SEARCH_TOOLS = {"chercher_wikipedia", "chercher_web", "lire_page"}
 
 
-def _spend_call():
-    """One more model call today, for everyone together. Past the budget Vera stops: the page uses saved checks."""
+def _today():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def _bump(key, ttl, by=1):
     from django.core.cache import cache
-    key = "vera:calls:" + datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    cache.add(key, 0, 2 * 86400)
+    cache.add(key, 0, ttl)
     try:
-        n = cache.incr(key)
+        return cache.incr(key, by)
     except ValueError:  # expired in between
-        cache.set(key, 1, 2 * 86400)
-        n = 1
-    if n > DAILY_CALLS:
+        cache.set(key, max(by, 0), ttl)
+        return max(by, 0)
+
+
+def _spend_call(provider="openrouter"):
+    """One more model call today for this provider (Gemini and OpenRouter have separate free quotas).
+    Past the budget Vera stops: the page uses saved checks."""
+    key = f"vera:calls:{provider}:{_today()}"
+    if _bump(key, 2 * 86400) > DAILY_CALLS:
+        _bump(key, 2 * 86400, -1)  # a refused call is not a call
         raise VeraUnavailable("The AI budget for today is used up.")
+
+
+def _refund_call(provider):
+    """The call failed before any answer (denied, rate limited, down): it used none of the quota."""
+    _bump(f"vera:calls:{provider}:{_today()}", 2 * 86400, -1)
+
+
+# A provider that just refused us is left alone for a while: no wasted round trip (and no wasted
+# seconds) on every question while a key is denied or a quota is empty.
+COOLDOWN = {"access_denied": 3600, "rate_limited": 300, "provider_unavailable": 120, "network_error": 60}
+
+
+def _cooling(provider):
+    from django.core.cache import cache
+    return cache.get(f"vera:cool:{provider}")
+
+
+def _start_cooldown(provider, category):
+    from django.core.cache import cache
+    if category in COOLDOWN:
+        cache.set(f"vera:cool:{provider}", category, COOLDOWN[category])
+
+
+def _spend_search():
+    """Tavily's free plan is ~1,000 searches a month. Cached searches never get here."""
+    key = "vera:tavily:" + _today()[:7]
+    if _bump(key, 40 * 86400) > TAVILY_MONTHLY_CALLS:
+        _bump(key, 40 * 86400, -1)
+        raise VeraUnavailable("The web search budget for this month is used up.")
+
+
+def usage_report():
+    """What was spent so far: model calls today per provider, web searches this month, providers cooling down."""
+    from django.core.cache import cache
+    day, month = _today(), _today()[:7]
+    return {
+        "day": day,
+        "models": {p: {"calls_today": cache.get(f"vera:calls:{p}:{day}", 0), "daily_limit": DAILY_CALLS,
+                       "configured": bool(os.environ.get(k)), "cooling_down": _cooling(p)}
+                   for p, k in (("gemini", "GEMINI_API_KEY"), ("openrouter", "OPENROUTER_API_KEY"))},
+        "tavily": {"searches_this_month": cache.get(f"vera:tavily:{month}", 0), "monthly_limit": TAVILY_MONTHLY_CALLS,
+                   "configured": bool(os.environ.get("TAVILY_API_KEY"))},
+    }
 
 
 def _request_timeout(maximum=60):
@@ -332,6 +393,14 @@ def _openai_messages(messages):
             for message in messages]
 
 
+def _with_signature(part):
+    """Gemini 3 rejects a replayed function call without a thought signature (HTTP 400). Some models do not
+    return one; Google documents this placeholder for that case."""
+    if part.get("functionCall") and not part.get("thoughtSignature"):
+        return {**part, "thoughtSignature": "skip_thought_signature_validator"}
+    return part
+
+
 def _gemini_contents(messages):
     contents, system, tool_names = [], [], {}
     for message in messages:
@@ -343,7 +412,7 @@ def _gemini_contents(messages):
             continue
         if role == "assistant":
             if message.get("_gemini_parts"):
-                parts = message["_gemini_parts"]
+                parts = [_with_signature(p) for p in message["_gemini_parts"]]
             else:
                 parts = [{"text": str(content)}] if content else []
                 for call in message.get("tool_calls", []):
@@ -354,7 +423,7 @@ def _gemini_contents(messages):
                         raise ProviderUnavailable("gemini", "invalid_request", False)
                     if not isinstance(args, dict):
                         raise ProviderUnavailable("gemini", "invalid_request", False)
-                    parts.append({"functionCall": {"name": fn["name"], "args": args}})
+                    parts.append(_with_signature({"functionCall": {"name": fn["name"], "args": args}}))
                     tool_names[call.get("id")] = fn["name"]
             if parts:
                 contents.append({"role": "model", "parts": parts})
@@ -389,7 +458,7 @@ def call_gemini_llm(messages):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise ProviderUnavailable("gemini", "not_configured", True)
-    _spend_call()
+    _spend_call("gemini")
     contents, system = _gemini_contents(messages)
     body = {
         "contents": contents,
@@ -404,12 +473,15 @@ def call_gemini_llm(messages):
         raw = _get(url, body, {"x-goog-api-key": key}, timeout=_request_timeout())
         data = json.loads(raw)
     except urllib.error.HTTPError as e:
+        _refund_call("gemini")
         raise _provider_error("gemini", e.code) from e
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+        _refund_call("gemini")
         log.warning("Vera provider failure provider=gemini category=network_error")
         raise ProviderUnavailable("gemini", "network_error", True) from e
     candidates = data.get("candidates") or []
     if not candidates:
+        _refund_call("gemini")
         raise ProviderUnavailable("gemini", "provider_unavailable", True)
     parts = candidates[0].get("content", {}).get("parts", [])
     text = "".join(part.get("text", "") for part in parts if isinstance(part.get("text"), str))
@@ -428,18 +500,21 @@ def call_llm(messages):
     key = os.environ.get("OPENROUTER_API_KEY")
     if not key:
         raise ProviderUnavailable("openrouter", "not_configured", False)
-    _spend_call()
+    _spend_call("openrouter")
     body = {"model": MODEL, "messages": _openai_messages(messages), "tools": TOOLS, "tool_choice": "auto",
             "temperature": 0.2, "reasoning": {"enabled": False}, "max_tokens": 1500}
     try:
         d = json.loads(_get(LLM_URL, body, {"Authorization": "Bearer " + key},
                             timeout=_request_timeout()))
     except urllib.error.HTTPError as e:
+        _refund_call("openrouter")
         raise _provider_error("openrouter", e.code) from e
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+        _refund_call("openrouter")
         log.warning("Vera provider failure provider=openrouter category=network_error")
         raise ProviderUnavailable("openrouter", "network_error", True) from e
     if "error" in d or not d.get("choices"):
+        _refund_call("openrouter")
         raise ProviderUnavailable("openrouter", "provider_unavailable", True)
     return d["choices"][0]["message"]
 
@@ -448,11 +523,11 @@ class ProviderRouter:
     """Use Gemini first and switch once to OpenRouter for this question."""
 
     def __init__(self, on_event=None):
-        if os.environ.get("GEMINI_API_KEY"):
+        if os.environ.get("GEMINI_API_KEY") and not _cooling("gemini"):
             self.provider = "gemini"
             self.model = GEMINI_MODEL
         else:
-            log.info("Vera provider failure provider=gemini category=not_configured")
+            log.info("Vera skips gemini: %s", _cooling("gemini") or "not_configured")
             self.provider = "openrouter"
             self.model = MODEL
         self.switched = False
@@ -476,6 +551,7 @@ class ProviderRouter:
             except ProviderUnavailable as e:
                 if not e.retryable or self.switched:
                     raise VeraUnavailable("Gemini is unavailable.") from e
+                _start_cooldown("gemini", e.category)
                 self.provider = "openrouter"
                 self.model = MODEL
                 self.switched = True
@@ -515,6 +591,8 @@ def _run_tool(session, name, args, allowed):
         return {"erreur": "Arguments JSON invalides."}, None
     if name not in SEARCH_TOOLS:
         return {"erreur": f"Outil inconnu : {name}."}, None
+    # Some models accent the argument name ("requête"); accept it.
+    args = {k.replace("ê", "e"): v for k, v in args.items()}
     shown = str(args.get("requete") or args.get("url") or "")
     t0 = time.monotonic()
     if not allowed:

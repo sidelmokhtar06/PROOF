@@ -2,7 +2,7 @@
 
 Everything a new person or AI assistant needs to continue the project without the earlier chat history. Read this first, then [`DATA_AUDIT.md`](DATA_AUDIT.md) (the data, checked against the organisers' PDF), [`TEAM_PLAN.md`](TEAM_PLAN.md) and [`API_CONTRACT.md`](API_CONTRACT.md).
 
-Last updated: 3 Dec 2026, late (provider failover implementation).
+Last updated: 4 Dec 2026 (API quota protection).
 
 ## 1. The project in one paragraph
 
@@ -235,9 +235,19 @@ Agreed with the user: Vera **searches online by herself** to check what fiches s
 
 ### Provider resilience (3 Dec, late)
 - Vera now tries Gemini `gemini-3.8-flash` first when `GEMINI_API_KEY` is configured, then switches once to the existing OpenRouter model on access errors, rate limits, timeouts, network errors or provider failures. The visitor sees the switch in the live search log. Evidence validation and the `VeraAnswer` shape are unchanged.
-- Both providers use the same free only daily call budget. If neither can answer, a saved fiche check is used when available; otherwise Vera reports that the archives are unavailable. Free tier provider limits can still affect both services.
-- The Gemini key must be named `GEMINI_API_KEY` in the backend environment. The local key is currently stored under the label `Gemini API Key`, which the backend does not read. No live Gemini request has been made, so key validity and project access are still unknown.
-- Provider tests use mocked responses. The live M-08 check remains a manual follow up after the environment variable is corrected and Gemini API access is confirmed in AI Studio.
+- If neither provider can answer, a saved fiche check is used when available; otherwise Vera reports that the archives are unavailable.
+- The Gemini key must be named `GEMINI_API_KEY` (now it is, in `.env`). **Confirmed live on 4 Dec** (M-05, M-08 answered by Gemini, no fallback).
+- **Model:** `gemini-3.8-flash` returned 503 "high demand" all night, so set `GEMINI_MODEL=gemini-3.5-flash-lite` (in `.env`, and on the host). It handles the whole tool loop.
+- **Fixed (4 Dec):** Gemini 3 rejects a replayed function call without a `thoughtSignature` (HTTP 400); flash-lite returns none, so `_with_signature` adds Google's documented placeholder. The OpenRouter model sometimes names the argument `requête`: `_run_tool` now accepts it (before, every search ran empty and Vera answered "introuvable").
+
+### Keeping the free quotas (4 Dec)
+- **Per-provider daily budget:** `VERA_DAILY_CALLS` (45) now applies to Gemini and OpenRouter separately, since their free quotas are separate. A call that fails (denied, rate limited, down, network) is refunded: it used no quota.
+- **Cooldown instead of retrying:** after Gemini refuses (access denied 1 h, rate limited 5 min, down 2 min, network 1 min), the next questions skip it and go straight to OpenRouter. No wasted seconds, no repeated failures.
+- **Tavily monthly cap:** `TAVILY_MONTHLY_CALLS` (900, plan is ~1,000). Cached searches cost nothing; past the cap `chercher_web` tells the model to use Wikipedia.
+- **See it:** `cd backend && .venv/Scripts/python manage.py api_usage` prints calls today per provider, searches this month and any cooldown (reads the cache only, calls no API). `python tools/make_voice.py --quota` shows ElevenLabs characters left (needs a key allowed to read its subscription; otherwise it says unavailable).
+- **ElevenLabs guard:** `make_voice.py ... --dry-run` lists the lines and character cost; a real run stops before spending anything if the cost exceeds what is left.
+- **Tests never spend a key:** `.env` is not loaded under `manage.py test`. (Before, one test reached the live Gemini API with the real key.)
+- Provider tests use mocked responses.
 
 ### Agreed design for the page (still to build)
 - Vera *is* the AI: no chatbot window, no sparkles, no robot. A 4th tool **"Enquête externe"** (key 4) turns a card over; the search `steps` appear one by one; **source slips** slide onto the table with a seal.

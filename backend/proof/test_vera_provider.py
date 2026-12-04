@@ -1,14 +1,19 @@
 import json
+import urllib.error
 import os
 from unittest import mock
 
-from django.test import SimpleTestCase, TestCase
+from django.core.cache import cache
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from . import vera
 from . import views
 
 
 class ProviderRouterTests(SimpleTestCase):
+    def setUp(self):
+        cache.clear()  # a cooldown from one test must not leak into the next
+
     def test_uses_gemini_first(self):
         response = {"role": "assistant", "content": "ok"}
         with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}), \
@@ -134,3 +139,75 @@ class ProviderFallbackStreamTests(TestCase):
             )
             events = [json.loads(line) for line in b"".join(response.streaming_content).decode().splitlines()]
         self.assertEqual([event["type"] for event in events], ["start", "provider_fallback", "answer"])
+
+
+CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "usage"}}
+
+
+@override_settings(CACHES=CACHE)
+class UsageBudgetTests(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_each_provider_has_its_own_daily_budget(self):
+        with mock.patch.object(vera, "DAILY_CALLS", 1):
+            vera._spend_call("gemini")
+            vera._spend_call("openrouter")
+            with self.assertRaises(vera.VeraUnavailable):
+                vera._spend_call("gemini")
+        self.assertEqual(vera.usage_report()["models"]["gemini"]["calls_today"], 1)
+
+    def test_a_failed_call_costs_nothing(self):
+        denied = urllib.error.HTTPError("u", 403, "denied", {}, None)
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "k"}), mock.patch.object(vera, "_get", side_effect=denied):
+            with self.assertRaises(vera.ProviderUnavailable):
+                vera.call_gemini_llm([{"role": "user", "content": "x"}])
+        self.assertEqual(vera.usage_report()["models"]["gemini"]["calls_today"], 0)
+
+    def test_a_denied_provider_is_skipped_for_the_next_questions(self):
+        response = {"role": "assistant", "content": "ok"}
+        denied = vera.ProviderUnavailable("gemini", "access_denied", True)
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "k"}), \
+                mock.patch.object(vera, "call_gemini_llm", side_effect=denied) as gemini, \
+                mock.patch.object(vera, "call_llm", return_value=response):
+            vera.ProviderRouter()([])
+            second = vera.ProviderRouter()
+            second([])
+        gemini.assert_called_once()  # the second question did not even try Gemini
+        self.assertEqual(second.provider, "openrouter")
+
+    def test_invalid_requests_do_not_start_a_cooldown(self):
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "k"}), \
+                mock.patch.object(vera, "call_gemini_llm", side_effect=vera.ProviderUnavailable("gemini", "invalid_request", False)):
+            with self.assertRaises(vera.VeraUnavailable):
+                vera.ProviderRouter()([])
+        self.assertIsNone(vera._cooling("gemini"))
+
+    def test_web_search_stops_at_the_monthly_cap_and_cached_ones_are_free(self):
+        page = json.dumps({"results": [{"url": "https://example.org/a", "title": "A", "content": "x"}]})
+        vera._searches.clear()
+        with mock.patch.object(vera, "TAVILY_MONTHLY_CALLS", 1), mock.patch.dict(os.environ, {"TAVILY_API_KEY": "k"}), \
+                mock.patch.object(vera, "_get", return_value=page) as get:
+            session = vera.Session()
+            self.assertIn("url", session.chercher_web("un")[0])
+            session.chercher_web("un")  # cache hit: no call, no credit
+            self.assertEqual(get.call_count, 1)
+            self.assertIn("erreur", session.chercher_web("deux"))  # cap reached: told to use Wikipedia
+            self.assertEqual(get.call_count, 1)
+        self.assertEqual(vera.usage_report()["tavily"]["searches_this_month"], 1)
+
+
+class GeminiThoughtSignatureTests(SimpleTestCase):
+    def test_replayed_function_calls_always_carry_a_thought_signature(self):
+        from proof.vera import _gemini_contents
+        messages = [
+            {"role": "user", "content": "q"},
+            {"role": "assistant", "content": None, "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "chercher_web", "arguments": "{\"requete\": \"x\"}"}}]},
+            {"role": "tool", "tool_call_id": "c1", "name": "chercher_web", "content": "[]"},
+        ]
+        contents, _ = _gemini_contents(messages)
+        call = contents[1]["parts"][0]
+        self.assertTrue(call["thoughtSignature"])
+        replay = [{"role": "assistant", "content": None, "tool_calls": [], "_gemini_parts": [{"functionCall": {"name": "a", "args": {}}}]}]
+        self.assertTrue(_gemini_contents(replay)[0][0]["parts"][0]["thoughtSignature"])

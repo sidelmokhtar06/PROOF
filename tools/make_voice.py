@@ -7,6 +7,11 @@ Reads the VERA = { key:"text", ... } block from the PROOF page's js/vera.js and 
 
 Usage:
     python3 tools/make_voice.py frontend/prototype/js/vera.js frontend/prototype/voix/ [--voice VOICE_ID] [--force]
+    python3 tools/make_voice.py PAGE OUT --dry-run   # which lines would be made, and their character cost
+    python3 tools/make_voice.py --quota              # characters left this month
+
+Characters are the free plan's currency (10,000 a month). Before spending any, the script compares the cost
+with what is left and stops if it would not fit, so a --force never half-regenerates the voice.
 """
 import argparse, json, pathlib, re, sys, urllib.request, urllib.error
 
@@ -21,6 +26,17 @@ def api_key():
         if line.startswith("ELEVENLABS_API_KEY="):
             return line.split("=", 1)[1].strip()
     sys.exit("ELEVENLABS_API_KEY missing from .env")
+
+
+def quota(key):
+    """(used, limit) characters this month, or None if the key may not read its subscription."""
+    req = urllib.request.Request("https://api.elevenlabs.io/v1/user/subscription", headers={"xi-api-key": key})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            d = json.loads(r.read())
+        return d["character_count"], d["character_limit"]
+    except (urllib.error.URLError, KeyError, ValueError):
+        return None
 
 
 def lines(html):
@@ -45,17 +61,32 @@ def tts(key, text, voice):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("page"); ap.add_argument("out")
+    ap.add_argument("page", nargs="?"); ap.add_argument("out", nargs="?")
+    ap.add_argument("--dry-run", action="store_true", help="list what would be generated and the cost; spend nothing")
+    ap.add_argument("--quota", action="store_true", help="show the characters left this month and exit")
     ap.add_argument("--voice", default=DEFAULT_VOICE)
     ap.add_argument("--force", action="store_true", help="regenerate existing files")
     a = ap.parse_args()
-    key, out = api_key(), pathlib.Path(a.out)
-    out.mkdir(parents=True, exist_ok=True)
+    key = api_key()
+    q = quota(key)
+    if a.quota or not (a.page and a.out):
+        print(f"{q[1] - q[0]} characters left this month ({q[0]} / {q[1]} used)" if q else "quota unavailable (key cannot read its subscription)")
+        return
+    out = pathlib.Path(a.out)
     todo = lines(pathlib.Path(a.page).read_text(encoding="utf-8"))
-    for k, text in todo.items():
+    pending = {k: t for k, t in todo.items() if a.force or not (out / f"{k}.mp3").exists()}
+    cost = sum(map(len, pending.values()))
+    left = f", {q[1] - q[0]} left this month" if q else ""
+    print(f"{len(pending)} of {len(todo)} lines to generate, {cost} characters{left}")
+    if a.dry_run:
+        for k, t in pending.items():
+            print(f"  {k}  ({len(t)} chars)")
+        return
+    if q and cost > q[1] - q[0]:
+        sys.exit("Not enough characters left for all of it. Delete fewer mp3s or drop --force, then retry.")
+    out.mkdir(parents=True, exist_ok=True)
+    for k, text in pending.items():
         f = out / f"{k}.mp3"
-        if f.exists() and not a.force:
-            continue
         try:
             f.write_bytes(tts(key, text, a.voice))
             print(f"ok   {k}  ({len(text)} chars)")

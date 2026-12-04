@@ -8,8 +8,9 @@ from corsheaders.defaults import default_headers
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Local secrets (git-ignored): the repo's .env, then backend/.env. Real environment variables win.
+# Not under `manage.py test`: tests use fakes and must never spend a real key's quota.
 for _env in (BASE_DIR.parent / ".env", BASE_DIR / ".env"):
-    if _env.is_file():
+    if _env.is_file() and "test" not in sys.argv:
         for _line in _env.read_text(encoding="utf-8").splitlines():
             _k, _sep, _v = _line.partition("=")
             if _sep and _k.strip() and not _k.strip().startswith("#"):
