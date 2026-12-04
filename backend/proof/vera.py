@@ -349,14 +349,18 @@ def _today():
     return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
+_BUMP_LOCK = threading.Lock()
+
+
 def _bump(key, ttl, by=1):
+    """Add `by` to a usage counter and keep it for `ttl` seconds. Not cache.incr(): on the file cache it re-saves the
+    value with the default 5-minute timeout, so every daily and monthly budget reset 5 minutes after the last call
+    (found 4 Dec: Gemini 45/45 back to 0, the month's searches back to 0)."""
     from django.core.cache import cache
-    cache.add(key, 0, ttl)
-    try:
-        return cache.incr(key, by)
-    except ValueError:  # expired in between
-        cache.set(key, max(by, 0), ttl)
-        return max(by, 0)
+    with _BUMP_LOCK:  # the searches of one turn run in parallel threads
+        value = max(int(cache.get(key) or 0) + by, 0)
+        cache.set(key, value, ttl)
+        return value
 
 
 def _spend_call(provider="openrouter"):

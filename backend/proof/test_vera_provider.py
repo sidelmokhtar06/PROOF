@@ -146,6 +146,24 @@ class ProviderFallbackStreamTests(TestCase):
 CACHE = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "usage"}}
 
 
+class FileCacheBudgetTests(SimpleTestCase):
+    """The server keeps its counters in the file cache, where cache.incr() shortened them to 5 minutes."""
+    def test_a_counter_keeps_its_lifetime_on_the_file_cache(self):
+        import pickle
+        import tempfile
+        import time
+        with tempfile.TemporaryDirectory() as d, override_settings(CACHES={"default": {
+                "BACKEND": "django.core.cache.backends.filebased.FileBasedCache", "LOCATION": d}}):
+            from django.core.cache import caches
+            caches["default"].clear()
+            vera._bump("probe", 2 * 86400); vera._bump("probe", 2 * 86400)
+            fc = caches["default"]
+            with open(fc._key_to_file("probe"), "rb") as f:
+                expires = pickle.load(f)
+            self.assertEqual(fc.get("probe"), 2)
+            self.assertGreater(expires - time.time(), 86400)  # days, not the default 300 s
+
+
 @override_settings(CACHES=CACHE)
 class UsageBudgetTests(SimpleTestCase):
     def setUp(self):
