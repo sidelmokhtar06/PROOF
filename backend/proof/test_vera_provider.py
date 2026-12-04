@@ -129,7 +129,9 @@ class ProviderFallbackStreamTests(TestCase):
                       "to_provider": "openrouter", "reason": "rate_limited"})
             return answer
 
-        with mock.patch.object(views.vera, "answer", side_effect=fake_answer):
+        # no saved check: otherwise M-08 (pre-checked in vera_checks.json) answers instantly, without the AI
+        with mock.patch.object(views.vera, "answer", side_effect=fake_answer), \
+                mock.patch.object(views.vera, "saved_checks", return_value={}):
             response = self.client.post(
                 "/api/vera/ask/",
                 json.dumps({"question": "La fiche M-08 est-elle exacte ?", "fiche_id": "M-08"}),
@@ -156,6 +158,19 @@ class UsageBudgetTests(SimpleTestCase):
             with self.assertRaises(vera.VeraUnavailable):
                 vera._spend_call("gemini")
         self.assertEqual(vera.usage_report()["models"]["gemini"]["calls_today"], 1)
+
+    def test_a_spent_gemini_budget_switches_to_openrouter(self):
+        """Gemini's daily cap used to stop Vera for the day, with OpenRouter's whole budget unused."""
+        response = {"role": "assistant", "content": "ok"}
+        with mock.patch.object(vera, "DAILY_CALLS", 1), mock.patch.dict(os.environ, {"GEMINI_API_KEY": "k"}), \
+                mock.patch.object(vera, "_get", return_value=json.dumps({"candidates": []})), \
+                mock.patch.object(vera, "call_llm", return_value=response) as openrouter:
+            vera._spend_call("gemini")  # today's Gemini budget is now spent
+            router = vera.ProviderRouter()
+            self.assertEqual(router([]), response)
+        openrouter.assert_called_once()
+        self.assertEqual(router.provider, "openrouter")
+        self.assertEqual(vera._cooling("gemini"), "budget_spent")  # the next questions skip Gemini
 
     def test_a_failed_call_costs_nothing(self):
         denied = urllib.error.HTTPError("u", 403, "denied", {}, None)

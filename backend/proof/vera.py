@@ -315,11 +315,13 @@ def _bump(key, ttl, by=1):
 
 def _spend_call(provider="openrouter"):
     """One more model call today for this provider (Gemini and OpenRouter have separate free quotas).
-    Past the budget Vera stops: the page uses saved checks."""
+    Past one provider's budget the router switches to the other; past both, Vera stops and the page uses saved checks."""
     key = f"vera:calls:{provider}:{_today()}"
     if _bump(key, 2 * 86400) > DAILY_CALLS:
         _bump(key, 2 * 86400, -1)  # a refused call is not a call
-        raise VeraUnavailable("The AI budget for today is used up.")
+        # A provider error, so ProviderRouter moves on to the other provider (a plain VeraUnavailable stopped Vera
+        # for the day as soon as Gemini's budget was spent, with OpenRouter's untouched).
+        raise ProviderUnavailable(provider, "budget_spent", True)
 
 
 def _refund_call(provider):
@@ -329,7 +331,8 @@ def _refund_call(provider):
 
 # A provider that just refused us is left alone for a while: no wasted round trip (and no wasted
 # seconds) on every question while a key is denied or a quota is empty.
-COOLDOWN = {"access_denied": 3600, "rate_limited": 300, "provider_unavailable": 120, "network_error": 60}
+COOLDOWN = {"access_denied": 3600, "rate_limited": 300, "provider_unavailable": 120, "network_error": 60,
+            "budget_spent": 3600}
 
 
 def _cooling(provider):
