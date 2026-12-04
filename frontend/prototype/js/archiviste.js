@@ -187,6 +187,27 @@ thread.addEventListener('click', e => { const b = e.target.closest('.chip'); if 
 $('askClose').onclick = closeAsk;
 $('askReset').onclick = resetAsk;
 fab.onclick = () => ask.hidden ? openAsk() : closeAsk();
+
+/* a little automaton flies in and slips into the launcher, to show Vera can be asked (4 Dec, the user's choice).
+   Once when the page opens and once on reaching the table; never under reduced motion or while the chat is open. */
+const BOT_SVG = `<svg viewBox="0 0 40 48"><line class="b-ant" x1="20" y1="9" x2="20" y2="4"/><circle class="b-bulb" cx="20" cy="3.2" r="2.4"/>
+  <rect class="b-ear" x="3" y="15" width="4" height="9" rx="2"/><rect class="b-ear" x="33" y="15" width="4" height="9" rx="2"/>
+  <rect class="b-head" x="6" y="9" width="28" height="22" rx="8"/><rect class="b-visor" x="10" y="14" width="20" height="11" rx="5.5"/>
+  <g class="b-eyes"><circle cx="16" cy="19.5" r="2.2"/><circle cx="24" cy="19.5" r="2.2"/></g>
+  <path class="b-body" d="M12 33h16l-2 7h-12z"/><path class="b-jet" d="M16.5 41h7l-3.5 6z"/></svg>`;
+const botPlayed = new Set();
+function fabBot(when){
+  if (botPlayed.has(when)) return; botPlayed.add(when);
+  if (reduce || !ask.hidden || getComputedStyle(fab).opacity === '0') return;
+  fab.querySelector('.fab-bot')?.remove();
+  const b = document.createElement('span'); b.className = 'fab-bot'; b.setAttribute('aria-hidden', 'true'); b.innerHTML = BOT_SVG;
+  b.addEventListener('animationend', e => {
+    if (e.animationName !== 'botIn') return;
+    b.remove(); fab.classList.add('bot-hit'); setTimeout(() => fab.classList.remove('bot-hit'), 900);
+  });
+  fab.append(b);
+}
+setTimeout(() => fabBot('load'), 1200);   /* after the launcher has faded in */
 $('bAsk').onclick = () => openAsk();
 /* "/" opens it from anywhere (outside text fields); Escape closes it before any other Escape action */
 window.addEventListener('keydown', e => {

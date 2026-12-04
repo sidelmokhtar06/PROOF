@@ -19,6 +19,7 @@ async function go(name, o = {}){
   SCENES.forEach(s => $('sc-' + s).classList.toggle('on', s === name));
   document.body.classList.toggle('dock-on', name === 'room');
   window.scrollTo(0, 0); renderHud();
+  if (name === 'room' && typeof fabBot === 'function') setTimeout(() => fabBot('room'), 2600);   /* after the cards are dealt */
   try { await ENTER[name](t); } catch(e){ if (!(e instanceof Cancel)) console.error(e); }
 }
 const ENTER = {

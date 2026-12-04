@@ -540,6 +540,35 @@ textarea:focus,.inp:focus{outline:none;border-color:var(--uv-line)}
 .vera-fab-t b{font:500 14px/18px var(--sans)}
 .vera-fab-t small{font:400 12px/16px var(--sans);color:var(--paper-2)}
 .vera-fab .kbd{margin-left:2px;color:var(--paper-2)}
+/* the little automaton that flies into the launcher (fabBot in archiviste.js): it ends on the avatar's centre */
+.fab-bot{position:absolute;left:0;top:calc(50% - 34px);width:56px;height:67px;pointer-events:none;z-index:1;
+  filter:drop-shadow(0 0 9px rgba(146,130,240,.45)) drop-shadow(0 8px 14px rgba(0,0,0,.5));
+  animation:botIn 2.6s cubic-bezier(.45,0,.35,1) both}
+@media (max-width:760px){.fab-bot{left:1px}}
+.fab-bot svg{display:block;width:100%;height:100%;overflow:visible}
+.fab-bot .b-head,.fab-bot .b-body,.fab-bot .b-ear{fill:var(--ink-3);stroke:var(--paper-2);stroke-width:1.2}
+.fab-bot .b-visor{fill:var(--night)}
+.fab-bot .b-ant{stroke:var(--paper-2);stroke-width:1.2;stroke-linecap:round}
+.fab-bot .b-eyes circle,.fab-bot .b-bulb{fill:var(--uv)}
+.fab-bot .b-eyes{transform-box:fill-box;transform-origin:center;animation:botBlink 2.6s steps(1) both}
+.fab-bot .b-jet{fill:var(--uv);opacity:.55;transform-box:fill-box;transform-origin:top center;animation:botJet .12s linear infinite alternate}
+.fab-bot .b-bulb{animation:botBulb .5s ease-in-out infinite alternate}
+@keyframes botIn{
+  0%{opacity:0;transform:translate(-230px,-190px) rotate(-14deg)}
+  10%{opacity:1}
+  32%{transform:translate(-160px,-150px) rotate(10deg)}
+  52%{transform:translate(-90px,-120px) rotate(-8deg)}
+  70%{transform:translate(-30px,-70px) rotate(6deg)}
+  84%{transform:translate(0,-40px) rotate(0) scale(.9)}
+  90%{opacity:1;transform:translate(0,-46px) scale(.9)}
+  100%{opacity:0;transform:translate(0,0) scale(.12)}}
+@keyframes botBlink{0%,40%,46%,100%{transform:none}43%,84%{transform:scaleY(.15)}86%{transform:none}}
+@keyframes botJet{from{transform:scaleY(.7)}to{transform:scaleY(1.15)}}
+@keyframes botBulb{to{opacity:.4}}
+/* the avatar takes it in: a violet ring and a short burst of the voice bars */
+.vera-fab.bot-hit .vera-av{animation:botHit .9s var(--ease)}
+.vera-fab.bot-hit .bars i{animation:bar .18s var(--ease) 4 alternate}
+@keyframes botHit{from{box-shadow:0 0 0 0 rgba(146,130,240,.7);border-color:var(--uv)}to{box-shadow:0 0 0 14px rgba(146,130,240,0)}}
 .ask-open .vera-fab{opacity:0;pointer-events:none;transform:scale(.9)}
 /* overlays and side drawers own the screen while they are open */
 body:has(.drawer:not([hidden])) .vera-fab,body:has(#confront:not([hidden])) .vera-fab,
@@ -642,6 +671,7 @@ body:has(#clue:not([hidden])) .vera-fab,body:has(#inter:not([hidden])) .vera-fab
 @keyframes sealIn{from{opacity:0;transform:scale(1.25) rotate(-4deg)}}
 @media (prefers-reduced-motion:reduce){
   .vera-fab,.ask,.msg,.ask-log li,.slip,.ask-verdict .seal.big{animation:none}
+  .fab-bot{display:none}
   .msg.pending .ask-log li:last-child::after,.talking .vera-av .bars i,.vera-fab.talking .bars i{animation:none}
   .ask-thread{scroll-behavior:auto}
 }
